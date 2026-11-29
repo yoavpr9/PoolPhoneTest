@@ -3,48 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0d2a1c">
+<meta name="theme-color" content="#06120c">
 <title>שולחן סנוקר</title>
 <style>
-  :root{
-    --bg:#0b1f15; --ink:#f3efe4; --muted:#b9c4b8; --accent:#e8c35a; --danger:#e0645a;
-  }
+  :root{ --bg:#06120c; --ink:#f3efe4; --muted:#b9c4b8; --accent:#e8c35a; --danger:#e0645a; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
     font-family:system-ui,-apple-system,"Segoe UI",Rubik,Arial,sans-serif;overflow:hidden;
     touch-action:none;user-select:none;-webkit-user-select:none}
-  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
-  canvas{display:block}
+  #view{position:fixed;inset:0;display:block;width:100%;height:100%}
   #bar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;
     padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;font-size:15px;
-    background:linear-gradient(#0b1f15ee,#0b1f1500);pointer-events:none;z-index:2}
+    background:linear-gradient(#06120cdd,#06120c00);pointer-events:none;z-index:2}
   #dot{width:10px;height:10px;border-radius:50%;background:#888;flex:none}
   #dot.ok{background:#5fd07a} #dot.warn{background:#e8c35a} #dot.bad{background:var(--danger)}
   #status{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #score{font-variant-numeric:tabular-nums;color:var(--accent)}
   #exit{pointer-events:auto;border:0;background:#ffffff1f;color:var(--ink);width:36px;height:36px;
     border-radius:50%;font-size:18px;line-height:36px;cursor:pointer}
+  #map{position:fixed;z-index:2;left:12px;top:calc(env(safe-area-inset-top) + 56px);
+    border-radius:6px;box-shadow:0 4px 14px #0009;opacity:.92}
   #hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:center;
-    font-size:17px;color:var(--ink);text-shadow:0 1px 3px #000;pointer-events:none;z-index:2;
-    transition:opacity .3s}
+    font-size:17px;color:var(--ink);text-shadow:0 1px 3px #000;pointer-events:none;z-index:2;transition:opacity .3s}
   #hint b{color:var(--accent)}
   .overlay{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:18px;padding:24px;text-align:center;background:#071610ee}
-  .overlay[hidden]{display:none}
-  .overlay h1{margin:0;font-size:30px;letter-spacing:.5px}
+    justify-content:center;gap:18px;padding:24px;text-align:center;background:#06120cee}
+  .overlay h1{margin:0;font-size:30px}
   .overlay p{margin:0;max-width:340px;color:var(--muted);font-size:17px;line-height:1.5}
   .btn{border:0;border-radius:14px;padding:16px 30px;font-size:20px;font-weight:700;cursor:pointer;
     background:var(--accent);color:#1b1404;box-shadow:0 6px 18px #0008}
-  .btn.ghost{background:#ffffff1f;color:var(--ink);font-weight:500;font-size:16px;padding:10px 20px}
-  #demo{position:fixed;z-index:3;left:50%;transform:translateX(-50%);
+  .btn.ghost{background:#ffffff26;color:var(--ink);font-weight:500;font-size:15px;padding:9px 16px}
+  #demo{position:fixed;z-index:3;left:50%;transform:translateX(-50%);direction:ltr;
     bottom:calc(env(safe-area-inset-bottom) + 50px);display:flex;gap:8px}
-  #demo[hidden]{display:none} #demo{direction:ltr} #demo .btn{padding:8px 12px;font-size:14px;white-space:nowrap}
   #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;z-index:1;transition:opacity .25s}
+  #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
 </style>
 </head>
 <body>
-<div id="stage"><canvas id="table"></canvas></div>
+<canvas id="view"></canvas>
+<canvas id="map"></canvas>
 <div id="flash"></div>
+<div id="nogl" hidden>הטלפון הזה לא מצליח להציג תלת-ממד (WebGL).</div>
 
 <div id="bar">
   <span id="dot"></span><span id="status">מתחבר…</span><span id="score"></span>
@@ -52,15 +52,13 @@
 </div>
 <div id="hint">לחצו על <b>הכפתור בתחנה</b> כדי לשבור!</div>
 <div id="demo" hidden>
-  <button class="btn ghost" id="demoL">◀ A</button>
-  <button class="btn ghost" id="demoR">B ▶</button>
   <button class="btn ghost" id="demoStrike">STRIKE (דמו)</button>
   <button class="btn ghost" id="demoReset">שולחן חדש</button>
 </div>
 
 <div class="overlay" id="start">
-  <h1>🎱 שולחן סנוקר</h1>
-  <p>השולחן מסודר ומוכן לפתיחה. הניחו את הטלפון במקום, לחצו "התחילו", ואז לחצו על הכפתור בתחנה.</p>
+  <h1>🎱 בעיני הכדור הלבן</h1>
+  <p>אתם הכדור הלבן. השולחן מוכן לפתיחה. לחצו "התחילו", ואז לחצו על הכפתור בתחנה, ותרגישו את המכה מבפנים.</p>
   <button class="btn" id="go">התחילו</button>
 </div>
 <div class="overlay" id="busy" hidden>
@@ -73,191 +71,145 @@
   <button class="btn ghost" id="again">לשחק שוב</button>
 </div>
 
-<!-- Ably v3 for devices (MAU accounts). Exact version on purpose. -->
+<!-- exact versions on purpose -->
 <script src="https://cdn.jsdelivr.net/npm/@ably/pubsub-device@3.1.0/dist/cdn/ably.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (() => {
 "use strict";
-// ---------------------------------------------------------------- settings
+// ================================================================ settings
 const PROJECT = "snooker";
 const CHANNEL = "exhibit:" + PROJECT;
-const CONFIG_URL = "lib/config.js";   // the LIMITED phone key lives there
+const CONFIG_URL = "lib/config.js";       // the LIMITED phone key lives there
 const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
+const $ = id => document.getElementById(id);
 
-// ---------------------------------------------------------------- canvas / table geometry
-const cv = document.getElementById("table");
-const ctx = cv.getContext("2d");
-let W, H, dpr, T; // T = table geometry in CSS px
-
-function layout() {
-  dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const vw = innerWidth, vh = innerHeight;
-  // playing surface is 1 : 2 (portrait); add rails around it
-  const railK = 0.075;                       // rail thickness relative to cloth width
-  const maxW = vw - 16, maxH = vh - 110;
-  let cw = Math.min(maxW / (1 + 2 * railK), (maxH / (2 + 2 * railK)));
-  cw = Math.max(cw, 120);
-  const ch = cw * 2, rail = cw * railK;
-  W = cw + rail * 2; H = ch + rail * 2;
-  cv.style.width = W + "px"; cv.style.height = H + "px";
-  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  const old = T;
-  T = {
-    x0: rail, y0: rail, w: cw, h: ch, rail,
-    r: cw * 0.0215,                          // ball radius (a little larger than real, for phones)
-    pocketR: cw * 0.047,
-  };
-  T.baulkY = T.y0 + ch * (1 - 0.2065);
-  T.dR = cw * 0.164;
-  T.cx = T.x0 + cw / 2;
-  if (old && balls.length) {                 // keep ball positions when phone rotates/resizes
-    const sx = T.w / old.w, sy = T.h / old.h;
-    for (const b of balls) { b.x = T.x0 + (b.x - old.x0) * sx; b.y = T.y0 + (b.y - old.y0) * sy; b.vx *= sx; b.vy *= sy; }
-  }
-  pockets = [
-    [T.x0, T.y0], [T.x0 + cw, T.y0],
-    [T.x0 - T.r * 0.4, T.y0 + ch / 2], [T.x0 + cw + T.r * 0.4, T.y0 + ch / 2],
-    [T.x0, T.y0 + ch], [T.x0 + cw, T.y0 + ch],
-  ];
-}
-let pockets = [];
-
-// spots (as fractions of the cloth: x from left, y from the TOP / black end)
+// ================================================================ table geometry (physics units: cloth is 1000 wide)
+const T = (() => {
+  const w = 1000, h = 2000;
+  const t = { x0: 0, y0: 0, w, h, r: w * 0.0215, pocketR: w * 0.047 };
+  t.baulkY = h * (1 - 0.2065); t.dR = w * 0.164; t.cx = w / 2;
+  return t;
+})();
+const pockets = [
+  [0, 0], [T.w, 0], [-T.r * 0.4, T.h / 2], [T.w + T.r * 0.4, T.h / 2], [0, T.h], [T.w, T.h],
+];
 function spot(name) {
   const yb = T.baulkY, cx = T.cx;
   switch (name) {
-    case "yellow": return [cx + T.dR, yb];   // viewed from the baulk end: yellow right
+    case "yellow": return [cx + T.dR, yb];
     case "green":  return [cx - T.dR, yb];
     case "brown":  return [cx, yb];
-    case "blue":   return [cx, T.y0 + T.h * 0.5];
-    case "pink":   return [cx, T.y0 + T.h * 0.25];
-    case "black":  return [cx, T.y0 + T.h * 0.0908];
+    case "blue":   return [cx, T.h * 0.5];
+    case "pink":   return [cx, T.h * 0.25];
+    case "black":  return [cx, T.h * 0.0908];
   }
 }
-const COLORS = {
-  cue:"#f4f1e6", red:"#c4161c", yellow:"#f2c919", green:"#1f8a3a", brown:"#7a4a22",
-  blue:"#1f4fc4", pink:"#f07aa8", black:"#151515",
-};
+const COLORS = { cue:"#f4f1e6", red:"#c4161c", yellow:"#f2c919", green:"#1f8a3a", brown:"#7a4a22", blue:"#1f4fc4", pink:"#f07aa8", black:"#151515" };
 const VALUE = { red:1, yellow:2, green:3, brown:4, blue:5, pink:6, black:7 };
 
-// ---------------------------------------------------------------- balls
-let balls = [], cue = null, potted = 0, points = 0, shots = 0, shotRunning = false;
+// ================================================================ balls + rules
+let balls = [], cue = null, potted = 0, points = 0, shots = 0, shotRunning = false, queuedStrike = false;
+const CUE_HOME = () => [T.cx - T.dR * 0.45, T.baulkY + T.dR * 0.35];
 
 function rack() {
+  for (const b of balls) if (b.mesh) scene.remove(b.mesh);
   balls = []; potted = 0; points = 0; shots = 0;
   const r = T.r, gap = r * 0.04;
-  cue = mk("cue", T.cx - T.dR * 0.45, T.baulkY + T.dR * 0.35);
-  for (const c of ["yellow","green","brown","blue","pink","black"]) {
-    const [x, y] = spot(c); mk(c, x, y);
-  }
-  // 15 reds: apex just behind the pink, triangle opening towards the black end
+  cue = mk("cue", ...CUE_HOME());
+  for (const c of ["yellow","green","brown","blue","pink","black"]) mk(c, ...spot(c));
   const [px, py] = spot("pink");
-  const apexY = py - (2 * r + gap * 3);
-  const dy = (2 * r + gap) * Math.sqrt(3) / 2;
-  for (let row = 0; row < 5; row++) {
-    for (let i = 0; i <= row; i++) {
-      const x = px + (i - row / 2) * (2 * r + gap);
-      mk("red", x, apexY - row * dy);
-    }
-  }
+  const apexY = py - (2 * r + gap * 3), dy = (2 * r + gap) * Math.sqrt(3) / 2;
+  for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++) mk("red", px + (i - row / 2) * (2 * r + gap), apexY - row * dy);
   updateScore();
   aimFor(true);
+  cam.heading = aim.a;
 }
 function mk(kind, x, y) {
-  const b = { kind, x, y, vx: 0, vy: 0, on: true, sink: 0 };
+  const b = { kind, x, y, vx: 0, vy: 0, on: true, sink: 0, drop: 0 };
+  b.mesh = makeBallMesh(kind);
+  scene.add(b.mesh);
   balls.push(b); return b;
 }
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-// ---------------------------------------------------------------- aiming + cue stick
-let aim = { a: -Math.PI / 2, power: 0 };
-let stick = { state: "ready", t: 0, pull: 0 };   // ready | strike | gone
-
+// ---------------------------------------------------------------- aiming (automatic)
+const aim = { a: -Math.PI / 2, power: 1 };
 function aimFor(isBreak) {
   if (!cue.on) return;
   let target;
   const reds = balls.filter(b => b.on && b.kind === "red");
   if (isBreak || shots === 0) {
-    // break: clip the side of the pack (2nd row, right ball) for a good spread
     const [px, py] = spot("pink");
     target = { x: px + T.r * 1.05, y: py - T.r * 2 - (2 * T.r) * 0.87 };
     aim.power = 1;
   } else {
     const pool = reds.length ? reds : balls.filter(b => b.on && b.kind !== "cue");
-    // choose a ball + pocket that can be potted: aim at the "ghost ball" position
     let best = null;
     for (const b of pool) for (const [px, py] of pockets) {
       const bpL = Math.hypot(px - b.x, py - b.y), ux = (px - b.x) / bpL, uy = (py - b.y) / bpL;
       const gx = b.x - ux * 2 * T.r, gy = b.y - uy * 2 * T.r;
       const cgL = Math.hypot(gx - cue.x, gy - cue.y); if (cgL < T.r) continue;
-      const cut = ((gx - cue.x) * ux + (gy - cue.y) * uy) / cgL;   // 1 = straight pot
+      const cut = ((gx - cue.x) * ux + (gy - cue.y) * uy) / cgL;
       if (cut < 0.35) continue;
       const score = cut * 2 - (cgL + bpL) / T.h + Math.random() * 0.6;
       if (!best || score > best.score) best = { score, x: gx, y: gy, d: cgL + bpL };
     }
     if (best) { target = best; aim.power = Math.min(1, 0.35 + best.d / T.h * 0.6); }
-    else {
-      pool.sort((a, b) => dist(a, cue) - dist(b, cue));
-      target = pool[0] || { x: T.cx, y: T.y0 + T.h * 0.3 };
-      aim.power = 0.6;
-    }
+    else { pool.sort((a, b) => dist(a, cue) - dist(b, cue)); target = pool[0] || { x: T.cx, y: T.h * 0.3 }; aim.power = 0.6; }
   }
-  const jitter = (Math.random() - 0.5) * (isBreak ? 0.02 : 0.025);
-  aim.a = Math.atan2(target.y - cue.y, target.x - cue.x) + jitter;
-  stick = { state: "ready", t: 0, pull: 0 };
+  aim.a = Math.atan2(target.y - cue.y, target.x - cue.x) + (Math.random() - 0.5) * (isBreak ? 0.02 : 0.025);
 }
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-// called the instant the STRIKE message arrives
+// ---------------------------------------------------------------- strike
+const stick = { visible: false, t: 0, a: 0, x: 0, y: 0 };
 function strike() {
   if (!startedPlaying) return;
-  if (shotRunning || stick.state !== "ready") {           // balls still moving: queue it
-    queuedStrike = true; return;
-  }
+  if (shotRunning) { queuedStrike = true; return; }
   hint.style.opacity = 0;
   shots++;
-  const v = T.w * (aim.power * 3.6 + 0.4);                // px per second
-  cue.vx = Math.cos(aim.a) * v; cue.vy = Math.sin(aim.a) * v;
-  stick = { state: "strike", t: 0, pull: 0 };
+  // the stick appears, draws back and thrusts; the ball leaves at contact (~0.14 s)
+  Object.assign(stick, { visible: true, t: 0, a: aim.a, x: cue.x, y: cue.y, launched: false });
   shotRunning = true;
-  sound.hit(aim.power);
-  flash.style.opacity = 0.12; setTimeout(() => flash.style.opacity = 0, 60);
-  if (navigator.vibrate) navigator.vibrate(40);
 }
-let queuedStrike = false;
+const CONTACT_T = 0.14;
+function launch() {
+  stick.launched = true;
+  const v = T.w * (aim.power * 3.6 + 0.4);
+  cue.vx = Math.cos(stick.a) * v; cue.vy = Math.sin(stick.a) * v;
+  cam.shake = 1;
+  sound.hit(aim.power);
+  flash.style.opacity = 0.18; setTimeout(() => flash.style.opacity = 0, 70);
+  if (navigator.vibrate) navigator.vibrate(50);
+}
 
-// ---------------------------------------------------------------- physics
-const FRICTION = 0.62;         // per second, fraction of speed lost (rolling resistance, scaled)
-const CUSHION = 0.78;          // energy kept when bouncing off a cushion
-const BALL_E = 0.96;           // ball-to-ball restitution
-
+// ================================================================ physics (2D, top view)
+const FRICTION = 0.62, CUSHION = 0.78, BALL_E = 0.96;
 function step(dt) {
-  const r = T.r, L = T.x0 + r, R = T.x0 + T.w - r, TOP = T.y0 + r, BOT = T.y0 + T.h - r;
+  const r = T.r, L = r, R = T.w - r, TOP = r, BOT = T.h - r;
   const live = balls.filter(b => b.on);
   for (const b of live) {
+    const ox = b.x, oy = b.y;
     b.x += b.vx * dt; b.y += b.vy * dt;
     const sp = Math.hypot(b.vx, b.vy);
     if (sp > 0) {
       const ns = Math.max(0, sp - (sp * FRICTION + T.w * 0.05) * dt);
       if (ns < T.w * 0.004) { b.vx = b.vy = 0; } else { b.vx *= ns / sp; b.vy *= ns / sp; }
     }
-    // pockets
-    for (const [px, py] of pockets) {
-      if (Math.hypot(b.x - px, b.y - py) < T.pocketR) { pot(b, px, py); break; }
-    }
+    for (const [px, py] of pockets) if (Math.hypot(b.x - px, b.y - py) < T.pocketR) { pot(b, px, py); break; }
     if (!b.on) continue;
-    // cushions (with gaps at pockets handled by the pocket test above)
     if (b.x < L) { b.x = L; b.vx = -b.vx * CUSHION; bump(b); }
     if (b.x > R) { b.x = R; b.vx = -b.vx * CUSHION; bump(b); }
     if (b.y < TOP) { b.y = TOP; b.vy = -b.vy * CUSHION; bump(b); }
     if (b.y > BOT) { b.y = BOT; b.vy = -b.vy * CUSHION; bump(b); }
+    roll(b, b.x - ox, b.y - oy);
   }
-  // ball-ball
   for (let i = 0; i < live.length; i++) {
     const a = live[i]; if (!a.on) continue;
     for (let j = i + 1; j < live.length; j++) {
       const b = live[j]; if (!b.on) continue;
-      let dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = 2 * r;
+      const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy, min = 2 * r;
       if (d2 >= min * min || d2 === 0) continue;
       const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, over = (min - d) / 2;
       a.x -= nx * over; a.y -= ny * over; b.x += nx * over; b.y += ny * over;
@@ -265,42 +217,35 @@ function step(dt) {
       if (rv < 0) {
         const imp = -(1 + BALL_E) * rv / 2;
         a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
-        sound.click(Math.min(1, -rv / (T.w * 3)));
+        const s = Math.min(1, -rv / (T.w * 3));
+        sound.click(s);
+        if (a === cue || b === cue) cam.shake = Math.max(cam.shake, s * 0.8);
       }
     }
   }
 }
-function bump(b) { const s = Math.hypot(b.vx, b.vy) / (T.w * 4); if (s > 0.05) sound.click(s * 0.5); }
-
+function bump(b) { const s = Math.hypot(b.vx, b.vy) / (T.w * 4); if (s > 0.05) { sound.click(s * 0.5); if (b === cue) cam.shake = Math.max(cam.shake, s); } }
 function pot(b, px, py) {
-  b.on = false; b.vx = b.vy = 0; b.sinkX = px; b.sinkY = py; b.sink = 1;
+  b.on = false; b.vx = b.vy = 0; b.x = px; b.y = py; b.drop = 0.001;
   sound.pot();
   if (b.kind === "cue") return;
   potted++; points += VALUE[b.kind] || 0;
-  if (b.kind !== "red") {                  // colours come back to their spot after the shot
-    b.respot = true;
-  }
+  if (b.kind !== "red") b.respot = true;
   updateScore();
 }
-
-function allStopped() { return balls.every(b => !b.on || (b.vx === 0 && b.vy === 0)); }
-
+const allStopped = () => balls.every(b => !b.on || (b.vx === 0 && b.vy === 0));
 function afterShot() {
   shotRunning = false;
-  // re-spot colours, bring the cue ball back into the D if it was potted
-  for (const b of balls) {
-    if (b.respot) { const [x, y] = spot(b.kind); b.x = x; b.y = y; b.on = true; b.respot = false; b.sink = 0; nudgeFree(b); }
-  }
-  if (!cue.on) { cue.on = true; cue.sink = 0; cue.x = T.cx - T.dR * 0.45; cue.y = T.baulkY + T.dR * 0.35; nudgeFree(cue); }
-  const redsLeft = balls.some(b => b.on && b.kind === "red");
-  if (!redsLeft || shots >= 12) {
+  for (const b of balls) if (b.respot) { [b.x, b.y] = spot(b.kind); b.on = true; b.respot = false; b.drop = 0; nudgeFree(b); }
+  if (!cue.on) { cue.on = true; cue.drop = 0; [cue.x, cue.y] = CUE_HOME(); nudgeFree(cue); }
+  if (!balls.some(b => b.on && b.kind === "red") || shots >= 12) {
     setStatusTemp("שולחן חדש!");
     setTimeout(() => { rack(); showHint(); }, 1400);
     return;
   }
   aimFor(false);
   showHint();
-  if (queuedStrike) { queuedStrike = false; setTimeout(strike, 250); }
+  if (queuedStrike) { queuedStrike = false; setTimeout(strike, 900); }
 }
 function nudgeFree(b) {
   for (let k = 0; k < 40; k++) {
@@ -309,104 +254,226 @@ function nudgeFree(b) {
   }
 }
 
-// ---------------------------------------------------------------- drawing
-function draw() {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  const { x0, y0, w, h, rail, r } = T;
+// ================================================================ 3D scene (three.js)
+// world units: 1 = 100 physics units. X = physics x, Z = physics y, Y = up.
+const S = 0.01, BR = T.r * S, CX = T.w / 2, CZ = T.h / 2;
+const wx = x => (x - CX) * S, wz = y => (y - CZ) * S;
+const view = $("view");
+let renderer, scene, camera;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: view, antialias: true });
+} catch (e) { $("nogl").hidden = false; }
+scene = new THREE.Scene();
+scene.background = new THREE.Color(0x06120c);
+scene.fog = new THREE.Fog(0x06120c, 14, 32);
+camera = new THREE.PerspectiveCamera(62, 1, 0.02, 80);
+if (renderer) {
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+}
 
-  // wooden rail
-  const wood = ctx.createLinearGradient(0, 0, W, 0);
-  wood.addColorStop(0, "#4a2612"); wood.addColorStop(0.5, "#7a3f1d"); wood.addColorStop(1, "#4a2612");
-  roundRect(0, 0, W, H, rail * 0.9); ctx.fillStyle = wood; ctx.fill();
-  // cushion edge
-  ctx.fillStyle = "#145c33"; ctx.fillRect(x0 - rail * 0.32, y0 - rail * 0.32, w + rail * 0.64, h + rail * 0.64);
-  // cloth
-  const cloth = ctx.createRadialGradient(x0 + w / 2, y0 + h / 2, w * 0.1, x0 + w / 2, y0 + h / 2, h * 0.7);
-  cloth.addColorStop(0, "#1f8a4c"); cloth.addColorStop(1, "#13643a");
-  ctx.fillStyle = cloth; ctx.fillRect(x0, y0, w, h);
+(function buildTable() {
+  const W = T.w * S, H = T.h * S;
+  // lights: three lamps over the table, like a real snooker canopy
+  scene.add(new THREE.HemisphereLight(0xfff6e0, 0x0a1a10, 0.35));
+  for (const z of [-H * 0.3, 0, H * 0.3]) {
+    const l = new THREE.PointLight(0xfff1d6, 0.45, 18, 2);
+    l.position.set(0, 3.2, z); scene.add(l);
+  }
+  const sun = new THREE.DirectionalLight(0xffffff, 0.45);
+  sun.position.set(0.8, 9, 1.5); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 2048);
+  Object.assign(sun.shadow.camera, { left: -W / 2 - 1, right: W / 2 + 1, top: H / 2 + 1, bottom: -H / 2 - 1, near: 1, far: 20 });
+  scene.add(sun);
 
-  // markings: baulk line, D, spots
-  ctx.strokeStyle = "#ffffff55"; ctx.lineWidth = Math.max(1, w * 0.003);
-  ctx.beginPath(); ctx.moveTo(x0, T.baulkY); ctx.lineTo(x0 + w, T.baulkY); ctx.stroke();
-  ctx.beginPath(); ctx.arc(T.cx, T.baulkY, T.dR, 0, Math.PI); ctx.stroke();
-  ctx.fillStyle = "#ffffff66";
-  for (const s of ["yellow","green","brown","blue","pink","black"]) { const [sx, sy] = spot(s); ctx.beginPath(); ctx.arc(sx, sy, r * 0.18, 0, 7); ctx.fill(); }
+  // cloth with markings drawn on a canvas texture
+  const tc = document.createElement("canvas"); tc.width = 512; tc.height = 1024;
+  const g = tc.getContext("2d"), k = 512 / T.w;
+  const grad = g.createRadialGradient(256, 512, 60, 256, 512, 700);
+  grad.addColorStop(0, "#1b7f4a"); grad.addColorStop(1, "#105a34");
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 1024);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? "#ffffff06" : "#00000008"; g.fillRect(Math.random() * 512, Math.random() * 1024, 1, 2); }
+  g.strokeStyle = "#ffffffaa"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, T.baulkY * k); g.lineTo(512, T.baulkY * k); g.stroke();
+  g.beginPath(); g.arc(T.cx * k, T.baulkY * k, T.dR * k, 0, Math.PI); g.stroke();
+  g.fillStyle = "#ffffffcc";
+  for (const s of ["yellow","green","brown","blue","pink","black"]) { const [sx, sy] = spot(s); g.beginPath(); g.arc(sx * k, sy * k, 2.5, 0, 7); g.fill(); }
+  const clothTex = new THREE.CanvasTexture(tc);
+  clothTex.anisotropy = renderer ? renderer.capabilities.getMaxAnisotropy() : 1;
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: clothTex, roughness: 0.95 }));
+  cloth.rotation.x = -Math.PI / 2; cloth.receiveShadow = true; scene.add(cloth);
 
+  // cushions (green rubber) in segments between the pockets, wooden rail behind
+  const cushMat = new THREE.MeshStandardMaterial({ color: 0x157a45, roughness: 0.9 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a2c12, roughness: 0.55, metalness: 0.05 });
+  const ch = BR * 1.35, cw = 0.18, rw = 0.45, gapC = T.pocketR * S * 1.15, gapM = T.pocketR * S * 1.0;
+  function box(w, h, d, x, y, z, mat, shadow) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z);
+    m.castShadow = !!shadow; m.receiveShadow = true; scene.add(m); return m;
+  }
+  // long sides: two segments each
+  const segL = H / 2 - gapC - gapM;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(cw, ch, segL, sx * (W / 2 + cw / 2), ch / 2, sz * (gapM + segL / 2), cushMat, true);
+  }
+  // short sides
+  for (const sz of [-1, 1]) box(W - 2 * gapC, ch, cw, 0, ch / 2, sz * (H / 2 + cw / 2), cushMat, true);
+  // wooden frame
+  for (const sx of [-1, 1]) box(rw, ch * 1.3, H + 2 * (cw + rw), sx * (W / 2 + cw + rw / 2), ch * 0.65, 0, woodMat);
+  for (const sz of [-1, 1]) box(W + 2 * cw, ch * 1.3, rw, 0, ch * 0.65, sz * (H / 2 + cw + rw / 2), woodMat);
   // diamonds on the rail
-  ctx.fillStyle = "#e9d9b4aa";
-  for (let i = 1; i < 4; i++) { dia(x0 + w * i / 4, y0 - rail * 0.66); dia(x0 + w * i / 4, y0 + h + rail * 0.66); }
-  for (let i = 1; i < 8; i++) { if (i === 4) continue; dia(x0 - rail * 0.66, y0 + h * i / 8); dia(x0 + w + rail * 0.66, y0 + h * i / 8); }
-
-  // pockets
+  const diaMat = new THREE.MeshStandardMaterial({ color: 0xe9d9b4, roughness: 0.4 });
+  const diaGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.01, 4);
+  for (let i = 1; i < 8; i++) { if (i === 4) continue; for (const sx of [-1, 1]) { const d = new THREE.Mesh(diaGeo, diaMat); d.position.set(sx * (W / 2 + cw + rw / 2), ch * 1.31, -H / 2 + H * i / 8); scene.add(d); } }
+  for (let i = 1; i < 4; i++) for (const sz of [-1, 1]) { const d = new THREE.Mesh(diaGeo, diaMat); d.position.set(-W / 2 + W * i / 4, ch * 1.31, sz * (H / 2 + cw + rw / 2)); scene.add(d); }
+  // pockets: black holes with a brass rim
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x020202 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xb08d4a, metalness: 0.6, roughness: 0.35 });
   for (const [px, py] of pockets) {
-    ctx.fillStyle = "#050505"; ctx.beginPath(); ctx.arc(px, py, T.pocketR, 0, 7); ctx.fill();
-    ctx.strokeStyle = "#b08d4a"; ctx.lineWidth = rail * 0.12; ctx.beginPath(); ctx.arc(px, py, T.pocketR + rail * 0.06, 0, 7); ctx.stroke();
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(T.pocketR * S * 1.05, 32), holeMat);
+    hole.rotation.x = -Math.PI / 2; hole.position.set(wx(px), 0.003, wz(py)); scene.add(hole);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(T.pocketR * S * 1.12, 0.025, 8, 32), rimMat);
+    rim.rotation.x = -Math.PI / 2; rim.position.set(wx(px), ch * 1.3, wz(py)); scene.add(rim);
   }
+  // a floor far below, so the edge of the table has something under it
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 1 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.6; floor.receiveShadow = true; scene.add(floor);
+})();
 
-  // ball shadows, then balls
-  for (const b of balls) if (b.on) { ctx.fillStyle = "#00000044"; ctx.beginPath(); ctx.ellipse(b.x + r * 0.25, b.y + r * 0.35, r, r * 0.9, 0, 0, 7); ctx.fill(); }
-  for (const b of balls) {
-    if (b.on) ball(b.x, b.y, r, COLORS[b.kind]);
-    else if (b.sink > 0) { ball(b.sinkX, b.sinkY, r * b.sink, COLORS[b.kind]); }
+// balls: smooth spheres; the cue ball has a few small dots so you can SEE it rolling
+const ballGeo = new THREE.SphereGeometry(BR, 32, 24);
+function makeBallMesh(kind) {
+  let mat;
+  if (kind === "cue") {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 128;
+    const g = c.getContext("2d"); g.fillStyle = COLORS.cue; g.fillRect(0, 0, 256, 128);
+    g.fillStyle = "#c4161c";
+    for (const [u, v] of [[0.1, 0.5], [0.35, 0.5], [0.6, 0.5], [0.85, 0.5], [0.5, 0.1], [0.5, 0.9]]) { g.beginPath(); g.arc(u * 256, v * 128, 7, 0, 7); g.fill(); }
+    mat = new THREE.MeshPhysicalMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
+  } else {
+    mat = new THREE.MeshPhysicalMaterial({ color: COLORS[kind], roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
   }
-
-  // aiming guide + cue stick
-  if (cue.on && stick.state !== "gone") drawStick();
+  const m = new THREE.Mesh(ballGeo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
 }
-function drawStick() {
-  const r = T.r, ca = Math.cos(aim.a), sa = Math.sin(aim.a);
-  if (stick.state === "ready") {
-    ctx.save(); ctx.setLineDash([r * 0.5, r * 0.7]); ctx.strokeStyle = "#ffffff40"; ctx.lineWidth = Math.max(1, r * 0.15);
-    ctx.beginPath(); ctx.moveTo(cue.x + ca * r * 1.6, cue.y + sa * r * 1.6); ctx.lineTo(cue.x + ca * T.w * 0.9, cue.y + sa * T.w * 0.9); ctx.stroke(); ctx.restore();
+const _axis = new THREE.Vector3(), _q = new THREE.Quaternion();
+function roll(b, dx, dy) {
+  const d = Math.hypot(dx, dy); if (!d || !b.mesh) return;
+  _axis.set(dy, 0, -dx).normalize();
+  _q.setFromAxisAngle(_axis, d / T.r);
+  b.mesh.quaternion.premultiply(_q);
+}
+
+// cue stick: only shown for the moment of the strike
+const stickGroup = new THREE.Group();
+(function buildStick() {
+  const len = 4.2;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.065, len * 0.62, 24), new THREE.MeshStandardMaterial({ color: 0xe8d3a0, roughness: 0.45 }));
+  const butt = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, len * 0.38, 24), new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.4 }));
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0x3b6fb0 }));
+  shaft.position.y = len * 0.31; butt.position.y = len * 0.62 + len * 0.19; tip.position.y = -0.02;
+  const inner = new THREE.Group(); inner.add(shaft, butt, tip);
+  inner.rotation.x = Math.PI / 2;           // cylinder along +Z: tip at the origin, butt towards +Z
+  inner.rotation.z = 0;
+  stickGroup.add(inner);
+  stickGroup.visible = false;
+  scene.add(stickGroup);
+})();
+
+// ================================================================ camera: rides behind the cue ball
+const cam = { heading: -Math.PI / 2, shake: 0, x: 0, y: 0 };
+const CAM_BACK = 1.35, CAM_UP = 0.55, LOOK_AHEAD = 3.2;
+function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+function updateCamera(dt) {
+  // follow the cue ball (or the pocket it fell into)
+  const sp = Math.hypot(cue.vx, cue.vy);
+  let want = cam.heading;
+  if (cue.on && sp > T.w * 0.05) want = Math.atan2(cue.vy, cue.vx);
+  else if (!shotRunning && cue.on) want = aim.a;
+  const rate = shotRunning ? 3.2 : 1.6;
+  cam.heading += angDiff(cam.heading, want) * Math.min(1, rate * dt);
+  cam.x += (cue.x - cam.x) * Math.min(1, 12 * dt);
+  cam.y += (cue.y - cam.y) * Math.min(1, 12 * dt);
+  const hx = Math.cos(cam.heading), hz = Math.sin(cam.heading);
+  const bx = wx(cam.x), bz = wz(cam.y);
+  const sh = cam.shake * 0.05; cam.shake = Math.max(0, cam.shake - dt * 3);
+  const jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
+  camera.position.set(bx - hx * CAM_BACK + jx, CAM_UP + BR + jy, bz - hz * CAM_BACK);
+  camera.lookAt(bx + hx * LOOK_AHEAD, 0, bz + hz * LOOK_AHEAD);
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  if (renderer) renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 68 : 52;          // a bit wider on a portrait phone
+  camera.updateProjectionMatrix();
+  // minimap
+  const mh = Math.min(170, h * 0.24), mw = mh / 2;
+  map.width = Math.round(mw * 2); map.height = Math.round(mh * 2);
+  map.style.width = mw + "px"; map.style.height = mh + "px";
+}
+
+// ================================================================ minimap (whole table from above)
+const map = $("map"), mctx = map.getContext("2d");
+function drawMap() {
+  const W = map.width, H = map.height, pad = W * 0.07, k = (W - pad * 2) / T.w;
+  mctx.fillStyle = "#4a2612"; mctx.fillRect(0, 0, W, H);
+  mctx.fillStyle = "#1a7a46"; mctx.fillRect(pad, pad, T.w * k, T.h * k);
+  mctx.fillStyle = "#000";
+  for (const [px, py] of pockets) { mctx.beginPath(); mctx.arc(pad + px * k, pad + py * k, T.pocketR * k, 0, 7); mctx.fill(); }
+  for (const b of balls) if (b.on) {
+    mctx.fillStyle = COLORS[b.kind]; mctx.beginPath(); mctx.arc(pad + b.x * k, pad + b.y * k, Math.max(2, T.r * k * 1.25), 0, 7); mctx.fill();
   }
-  // gap behind the ball: idle "breathing" when ready, snaps to 0 on strike
-  const gap = r * (1.4 + stick.pull);
-  const len = T.w * 0.95, tipW = r * 0.42, buttW = r * 0.9;
-  const sx = cue.x - ca * (r + gap), sy = cue.y - sa * (r + gap);
-  const ex = sx - ca * len, ey = sy - sa * len;
-  const nx = -sa, ny = ca;
-  ctx.save();
-  ctx.globalAlpha = stick.state === "strike" ? Math.max(0, 1 - stick.t * 2.2) : 1;
-  const g = ctx.createLinearGradient(sx, sy, ex, ey);
-  g.addColorStop(0, "#f1e3c0"); g.addColorStop(0.62, "#d8b77a"); g.addColorStop(0.64, "#2a1a10"); g.addColorStop(1, "#3b2416");
-  ctx.fillStyle = g; ctx.beginPath();
-  ctx.moveTo(sx + nx * tipW / 2, sy + ny * tipW / 2); ctx.lineTo(ex + nx * buttW / 2, ey + ny * buttW / 2);
-  ctx.lineTo(ex - nx * buttW / 2, ey - ny * buttW / 2); ctx.lineTo(sx - nx * tipW / 2, sy - ny * tipW / 2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#3b6fb0"; ctx.beginPath(); ctx.arc(sx, sy, tipW / 2, 0, 7); ctx.fill();   // chalked tip
-  ctx.restore();
+  // where the camera looks
+  if (cue.on) {
+    const cx = pad + cue.x * k, cy = pad + cue.y * k, L = W * 0.35;
+    mctx.strokeStyle = "#ffffffcc"; mctx.lineWidth = 2;
+    mctx.beginPath(); mctx.moveTo(cx, cy); mctx.lineTo(cx + Math.cos(cam.heading) * L, cy + Math.sin(cam.heading) * L); mctx.stroke();
+  }
 }
-function ball(x, y, r, col) {
-  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
-  g.addColorStop(0, "#ffffffcc"); g.addColorStop(0.18, col); g.addColorStop(1, shade(col));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-}
-function shade(hex) {
-  const n = parseInt(hex.slice(1), 16), k = 0.55;
-  return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})`;
-}
-function dia(x, y) { const s = T.rail * 0.13; ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.fill(); }
-function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
-// ---------------------------------------------------------------- main loop
-let last = performance.now(), idleT = 0;
+// ================================================================ main loop
+let last = performance.now();
 function frame(now) {
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
-  idleT += dt;
-  rotateAim(dt);
-  if (stick.state === "ready") stick.pull = 0.6 + Math.sin(idleT * 2.2) * 0.5;
-  else if (stick.state === "strike") { stick.t += dt; stick.pull = -0.9; if (stick.t > 0.5) stick.state = "gone"; }
-  // sub-steps so fast balls never jump through each other
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const maxV = Math.max(1, ...balls.map(b => Math.hypot(b.vx, b.vy)));
   const n = Math.min(40, Math.ceil(maxV * dt / (T.r * 0.5)));
   for (let i = 0; i < n; i++) step(dt / n);
-  for (const b of balls) if (!b.on && b.sink > 0) b.sink = Math.max(0, b.sink - dt * 4);
-  if (shotRunning && allStopped() && stick.state === "gone") afterShot();
-  draw();
+
+  for (const b of balls) {
+    if (b.on) b.mesh.position.set(wx(b.x), BR, wz(b.y));
+    else if (b.drop > 0 && b.drop < 1) { b.drop = Math.min(1, b.drop + dt * 3); b.mesh.position.set(wx(b.x), BR - b.drop * BR * 4, wz(b.y)); }
+    b.mesh.visible = b.on || (b.drop > 0 && b.drop < 1);
+  }
+
+  // stick: appears at the hit and follows through, then disappears
+  if (stick.visible) {
+    stick.t += dt;
+    const hx = Math.cos(stick.a), hz = Math.sin(stick.a);
+    const t = stick.t;
+    // tip distance from the ball centre (negative = behind): settle, draw back, thrust, follow through
+    const push = t < 0.06 ? -BR * (1.6 + t / 0.06 * 1.6)
+               : t < CONTACT_T ? -BR * (3.2 - (t - 0.06) / (CONTACT_T - 0.06) * 2.2)
+               : -BR * 1.0 + Math.min(1, (t - CONTACT_T) / 0.12) * BR * 2.0;
+    if (!stick.launched && t >= CONTACT_T) launch();
+    stickGroup.position.set(wx(stick.x) + hx * push, BR * 1.05, wz(stick.y) + hz * push);
+    stickGroup.rotation.set(0, Math.atan2(-hx, -hz), 0);
+    stickGroup.children[0].rotation.x = Math.PI / 2 - 0.08;              // butt slightly raised
+    stickGroup.visible = stick.t < 0.5;
+    if (stick.t >= 0.5) stick.visible = false;
+  }
+
+  updateCamera(dt);
+  if (shotRunning && allStopped() && !stick.visible) afterShot();
+  if (renderer) renderer.render(scene, camera);
+  drawMap();
   requestAnimationFrame(frame);
 }
 
-// ---------------------------------------------------------------- sound (tiny, generated)
+// ================================================================ sound (generated)
 const sound = (() => {
   let ac = null, lastClick = 0;
   function ctxA() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return ac; }
@@ -425,21 +492,19 @@ const sound = (() => {
   };
 })();
 
-// ---------------------------------------------------------------- UI helpers
-const $ = id => document.getElementById(id);
+// ================================================================ UI helpers
 const statusEl = $("status"), dot = $("dot"), hint = $("hint"), flash = $("flash");
 let startedPlaying = false, statusBase = "";
 function setStatus(text, kind) { statusBase = text; statusEl.textContent = text; dot.className = kind || ""; }
 function setStatusTemp(text) { statusEl.textContent = text; setTimeout(() => statusEl.textContent = statusBase, 1800); }
 function updateScore() { $("score").textContent = potted ? `נכנסו ${potted} · ${points} נק׳` : ""; }
 function showHint() {
-  hint.innerHTML = (shots === 0 ? "כוונו עם <b>A</b> / <b>B</b> ולחצו על <b>הכפתור</b> כדי לשבור!" : "כוונו עם <b>A</b> / <b>B</b>, ואז <b>הכפתור</b> למכה");
+  hint.innerHTML = shots === 0 ? "לחצו על <b>הכפתור בתחנה</b> כדי לשבור!" : "לחצו שוב על <b>הכפתור</b> למכה הבאה";
   hint.style.opacity = 1;
 }
 
-// ---------------------------------------------------------------- Ably
+// ================================================================ Ably
 let client = null, channel = null, myId = null, placed = false, lastStrikeAt = 0;
-
 function clientId() {
   let id = null;
   try { id = localStorage.getItem("exhibitClientId"); } catch (e) {}
@@ -447,52 +512,22 @@ function clientId() {
   return id;
 }
 async function findKey() {
-  // config.js is loaded as text so this works whatever the variable inside it is called
   const txt = await (await fetch(CONFIG_URL, { cache: "no-store" })).text();
   const m = txt.match(/[A-Za-z0-9_-]{3,}\.[A-Za-z0-9_-]{3,}:[A-Za-z0-9_+\/=-]{8,}/);
   if (!m) throw new Error("no key in lib/config.js");
   return m[0];
 }
-
 function isStrike(msg) {
   const parts = [msg.name, typeof msg.data === "string" ? msg.data : JSON.stringify(msg.data || "")].join(" ").toUpperCase();
   return /\bSTRIKE\b/.test(parts);
 }
-// aiming from the station's A / B buttons: ROT_L, ROT_R, ROT_FAST, ROT_STOP
-const ROT = { dir: 0, fast: false, since: 0, lastMsg: 0 };
-function rotCommand(msg) {
-  const t = [msg.name, typeof msg.data === "string" ? msg.data : ""].join(" ").toUpperCase();
-  const m = t.match(/\bROT_(L|R|FAST|STOP)\b/);
-  return m ? m[1] : null;
-}
-function setRotation(cmd) {
-  const now = performance.now();
-  const dir = cmd === "L" ? -1 : cmd === "R" || cmd === "FAST" ? 1 : 0;
-  const fast = cmd === "FAST";
-  if (dir !== ROT.dir || fast !== ROT.fast) ROT.since = now;   // a repeat keeps the ramp going
-  ROT.dir = dir; ROT.fast = fast; ROT.lastMsg = now;
-}
-function rotateAim(dt) {
-  if (!ROT.dir) return;
-  const now = performance.now();
-  if (now - ROT.lastMsg > 2500) { ROT.dir = 0; return; }       // lost the STOP: stop by ourselves
-  if (shotRunning || stick.state !== "ready" || !cue.on) return;
-  const held = (now - ROT.since) / 1000;
-  const degPerSec = ROT.fast ? 200 : Math.min(90, 15 + held * 35);   // slow for fine aim, then faster
-  aim.a += ROT.dir * degPerSec * Math.PI / 180 * dt;
-  hint.style.opacity = 0;
-}
-
 function onMessage(msg) {
-  const r = rotCommand(msg);
-  if (r) { setRotation(r); return; }
   if (!isStrike(msg)) return;
   const now = performance.now();
   if (now - lastStrikeAt < 700) return;      // the station sends every message twice
   lastStrikeAt = now;
   strike();
 }
-
 async function connect() {
   setStatus("מתחבר…", "warn");
   let key;
@@ -514,15 +549,12 @@ function keyProblem(e) {
   const denied = e && (e.code === 40160 || /capability/i.test(e.message || ""));
   setStatus(denied ? "מפתח ה-Ably לא מורשה לערוץ " + CHANNEL : "שגיאת Ably: " + ((e && e.message) || e), "bad");
 }
-
 async function place() {
   if (DEMO) { placed = true; setStatus("מצב דמו · מוכן", "ok"); return true; }
   if (!channel) return false;
   try {
     const members = await channel.presence.get();
-    if (members.some(m => m.clientId !== myId)) {
-      $("busy").hidden = false; setTimeout(retryPlace, 4000); return false;
-    }
+    if (members.some(m => m.clientId !== myId)) { $("busy").hidden = false; setTimeout(retryPlace, 4000); return false; }
     await channel.presence.enter({ project: PROJECT });
     placed = true; $("busy").hidden = true;
     setStatus("מחובר · מוכן למכה", "ok");
@@ -535,11 +567,8 @@ async function unplace() {
   if (channel && !DEMO) { try { await channel.presence.leave(); } catch (e) {} }
 }
 
-// ---------------------------------------------------------------- screen wake lock
-let wakeLock = null;
-async function keepAwake() { try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {} }
-
-// ---------------------------------------------------------------- start / exit
+// ================================================================ wake lock, start / exit
+async function keepAwake() { try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch (e) {} }
 $("go").onclick = async () => {
   sound.unlock(); keepAwake();
   $("start").hidden = true; startedPlaying = true; showHint();
@@ -552,41 +581,28 @@ $("exit").onclick = async () => {
 };
 $("again").onclick = () => location.reload();
 document.addEventListener("visibilitychange", async () => {
-  if (document.hidden) { await unplace(); }
+  if (document.hidden) await unplace();
   else if (startedPlaying) { keepAwake(); await place(); }
 });
 addEventListener("pagehide", () => { if (placed && channel && !DEMO) channel.presence.leave().catch(() => {}); });
 
 if (DEMO) {
   $("demo").hidden = false;
-  for (const [id, cmd] of [["demoL", "L"], ["demoR", "R"]]) {
-    const el = $(id);
-    el.addEventListener("pointerdown", () => onMessage({ name: "ROT_" + cmd }));
-    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => onMessage({ name: "ROT_STOP" }));
-  }
-  $("demoStrike").onclick = () => onMessage({ name: "STRIKE", data: "snooker:STRIKE" });
+  $("demoStrike").onclick = () => onMessage({ name: "STRIKE" });
   $("demoReset").onclick = () => { rack(); showHint(); };
 }
-// keyboard for testing on a laptop: space = strike, r = new table
-const keysDown = new Set();
-function keyRot() {
-  const l = keysDown.has("ArrowLeft"), r = keysDown.has("ArrowRight");
-  onMessage({ name: l && r ? "ROT_FAST" : l ? "ROT_L" : r ? "ROT_R" : "ROT_STOP" });
-}
-addEventListener("keyup", e => { if (!DEMO) return; if (keysDown.delete(e.key)) keyRot(); });
 addEventListener("keydown", e => {
   if (!DEMO) return;
-  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !keysDown.has(e.key)) { keysDown.add(e.key); keyRot(); }
   if (e.code === "Space") onMessage({ name: "STRIKE" });
   if (e.key === "r") { rack(); showHint(); }
 });
 
-addEventListener("resize", layout);
-layout(); rack();
+addEventListener("resize", resize);
+resize(); rack();
+cam.x = cue.x; cam.y = cue.y;
 requestAnimationFrame(frame);
 if (DEMO) setStatus("מצב דמו (בלי Ably)", "ok");
 else connect();
-// for debugging from the console
 window.Snooker = { strike: () => onMessage({ name: "STRIKE" }), rack };
 })();
 </script>
