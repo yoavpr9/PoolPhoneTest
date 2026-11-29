@@ -38,7 +38,7 @@
   .btn.ghost{background:#ffffff1f;color:var(--ink);font-weight:500;font-size:16px;padding:10px 20px}
   #demo{position:fixed;z-index:3;left:50%;transform:translateX(-50%);
     bottom:calc(env(safe-area-inset-bottom) + 50px);display:flex;gap:8px}
-  #demo[hidden]{display:none}
+  #demo[hidden]{display:none} #demo{direction:ltr} #demo .btn{padding:8px 12px;font-size:14px;white-space:nowrap}
   #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;z-index:1;transition:opacity .25s}
 </style>
 </head>
@@ -52,6 +52,8 @@
 </div>
 <div id="hint">לחצו על <b>הכפתור בתחנה</b> כדי לשבור!</div>
 <div id="demo" hidden>
+  <button class="btn ghost" id="demoL">◀ A</button>
+  <button class="btn ghost" id="demoR">B ▶</button>
   <button class="btn ghost" id="demoStrike">STRIKE (דמו)</button>
   <button class="btn ghost" id="demoReset">שולחן חדש</button>
 </div>
@@ -356,7 +358,7 @@ function drawStick() {
   const r = T.r, ca = Math.cos(aim.a), sa = Math.sin(aim.a);
   if (stick.state === "ready") {
     ctx.save(); ctx.setLineDash([r * 0.5, r * 0.7]); ctx.strokeStyle = "#ffffff40"; ctx.lineWidth = Math.max(1, r * 0.15);
-    ctx.beginPath(); ctx.moveTo(cue.x + ca * r * 1.6, cue.y + sa * r * 1.6); ctx.lineTo(cue.x + ca * T.w * 0.5, cue.y + sa * T.w * 0.5); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); ctx.moveTo(cue.x + ca * r * 1.6, cue.y + sa * r * 1.6); ctx.lineTo(cue.x + ca * T.w * 0.9, cue.y + sa * T.w * 0.9); ctx.stroke(); ctx.restore();
   }
   // gap behind the ball: idle "breathing" when ready, snaps to 0 on strike
   const gap = r * (1.4 + stick.pull);
@@ -391,6 +393,7 @@ let last = performance.now(), idleT = 0;
 function frame(now) {
   let dt = Math.min(0.05, (now - last) / 1000); last = now;
   idleT += dt;
+  rotateAim(dt);
   if (stick.state === "ready") stick.pull = 0.6 + Math.sin(idleT * 2.2) * 0.5;
   else if (stick.state === "strike") { stick.t += dt; stick.pull = -0.9; if (stick.t > 0.5) stick.state = "gone"; }
   // sub-steps so fast balls never jump through each other
@@ -430,7 +433,7 @@ function setStatus(text, kind) { statusBase = text; statusEl.textContent = text;
 function setStatusTemp(text) { statusEl.textContent = text; setTimeout(() => statusEl.textContent = statusBase, 1800); }
 function updateScore() { $("score").textContent = potted ? `נכנסו ${potted} · ${points} נק׳` : ""; }
 function showHint() {
-  hint.innerHTML = shots === 0 ? "לחצו על <b>הכפתור בתחנה</b> כדי לשבור!" : "לחצו שוב על <b>הכפתור</b> למכה הבאה";
+  hint.innerHTML = (shots === 0 ? "כוונו עם <b>A</b> / <b>B</b> ולחצו על <b>הכפתור</b> כדי לשבור!" : "כוונו עם <b>A</b> / <b>B</b>, ואז <b>הכפתור</b> למכה");
   hint.style.opacity = 1;
 }
 
@@ -455,7 +458,34 @@ function isStrike(msg) {
   const parts = [msg.name, typeof msg.data === "string" ? msg.data : JSON.stringify(msg.data || "")].join(" ").toUpperCase();
   return /\bSTRIKE\b/.test(parts);
 }
+// aiming from the station's A / B buttons: ROT_L, ROT_R, ROT_FAST, ROT_STOP
+const ROT = { dir: 0, fast: false, since: 0, lastMsg: 0 };
+function rotCommand(msg) {
+  const t = [msg.name, typeof msg.data === "string" ? msg.data : ""].join(" ").toUpperCase();
+  const m = t.match(/\bROT_(L|R|FAST|STOP)\b/);
+  return m ? m[1] : null;
+}
+function setRotation(cmd) {
+  const now = performance.now();
+  const dir = cmd === "L" ? -1 : cmd === "R" || cmd === "FAST" ? 1 : 0;
+  const fast = cmd === "FAST";
+  if (dir !== ROT.dir || fast !== ROT.fast) ROT.since = now;   // a repeat keeps the ramp going
+  ROT.dir = dir; ROT.fast = fast; ROT.lastMsg = now;
+}
+function rotateAim(dt) {
+  if (!ROT.dir) return;
+  const now = performance.now();
+  if (now - ROT.lastMsg > 2500) { ROT.dir = 0; return; }       // lost the STOP: stop by ourselves
+  if (shotRunning || stick.state !== "ready" || !cue.on) return;
+  const held = (now - ROT.since) / 1000;
+  const degPerSec = ROT.fast ? 200 : Math.min(90, 15 + held * 35);   // slow for fine aim, then faster
+  aim.a += ROT.dir * degPerSec * Math.PI / 180 * dt;
+  hint.style.opacity = 0;
+}
+
 function onMessage(msg) {
+  const r = rotCommand(msg);
+  if (r) { setRotation(r); return; }
   if (!isStrike(msg)) return;
   const now = performance.now();
   if (now - lastStrikeAt < 700) return;      // the station sends every message twice
@@ -529,12 +559,24 @@ addEventListener("pagehide", () => { if (placed && channel && !DEMO) channel.pre
 
 if (DEMO) {
   $("demo").hidden = false;
+  for (const [id, cmd] of [["demoL", "L"], ["demoR", "R"]]) {
+    const el = $(id);
+    el.addEventListener("pointerdown", () => onMessage({ name: "ROT_" + cmd }));
+    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => onMessage({ name: "ROT_STOP" }));
+  }
   $("demoStrike").onclick = () => onMessage({ name: "STRIKE", data: "snooker:STRIKE" });
   $("demoReset").onclick = () => { rack(); showHint(); };
 }
 // keyboard for testing on a laptop: space = strike, r = new table
+const keysDown = new Set();
+function keyRot() {
+  const l = keysDown.has("ArrowLeft"), r = keysDown.has("ArrowRight");
+  onMessage({ name: l && r ? "ROT_FAST" : l ? "ROT_L" : r ? "ROT_R" : "ROT_STOP" });
+}
+addEventListener("keyup", e => { if (!DEMO) return; if (keysDown.delete(e.key)) keyRot(); });
 addEventListener("keydown", e => {
   if (!DEMO) return;
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !keysDown.has(e.key)) { keysDown.add(e.key); keyRot(); }
   if (e.code === "Space") onMessage({ name: "STRIKE" });
   if (e.key === "r") { rack(); showHint(); }
 });
