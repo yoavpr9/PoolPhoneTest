@@ -93,7 +93,7 @@ const DEMO = params.has("demo");
 // ?overview=x,y,z  -> a fixed camera that shows the whole room (for checking the scene)
 const OVERVIEW = params.has("overview") ? (params.get("overview") || "0,16,26").split(",").map(Number) : null;
 // ?style=classic|toon|lowpoly|voxel|clay|paper  -> how the dogs are drawn
-const STYLE = (params.get("style") || "pixar").toLowerCase();
+const STYLE = (params.get("style") || "anime").toLowerCase();
 const $ = id => document.getElementById(id);
 
 // ================================================================ table geometry (physics units: cloth is 1000 wide)
