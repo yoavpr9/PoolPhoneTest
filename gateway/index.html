@@ -159,6 +159,7 @@ function watchProjects() {
   for (const p of projects()) {
     if (channels[p]) continue;
     const ch = client.channels.get("exhibit:" + p); channels[p] = ch;
+    ch.on("failed", s => log("מפתח ה-gateway לא מורשה לערוץ exhibit:" + p + " (" + (s.reason && s.reason.message) + ")", "err"));
     const update = async () => {
       try {
         const members = await ch.presence.get();
@@ -177,7 +178,7 @@ async function toPhones(line) {
   const [p, cmd] = line.split(":");
   if (!client || client.connection.state !== "connected") { log("not sent to phones — Ably isn't connected: " + line, "err"); return; }
   try { await client.channels.get("exhibit:" + p).publish(cmd, line); }
-  catch (e) { log("publish: " + e.message, "err"); }
+  catch (e) { log("publish: " + e.message + (e.code === 40160 ? " — בהגדרות המפתח ב-Ably חסר הערוץ exhibit:*" : ""), "err"); }
 }
 $("keyBtn").onclick = () => {
   const v = $("keyIn").value.trim();

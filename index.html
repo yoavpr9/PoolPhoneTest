@@ -472,11 +472,17 @@ async function connect() {
   client = AblyPubSub.createClient({ key, clientId: myId, echoMessages: false });
   client.connection.on(s => {
     if (s.current === "connected") setStatus(placed ? "מחובר · מוכן למכה" : "מחובר", "ok");
-    else if (s.current === "connecting" || s.current === "disconnected") setStatus("מתחבר מחדש…", "warn");
+    else if ((s.current === "connecting" || s.current === "disconnected") && dot.className !== "bad") setStatus("מתחבר מחדש…", "warn");
     else if (s.current === "failed" || s.current === "suspended") setStatus("אין חיבור לאינטרנט", "bad");
   });
   channel = client.channels.get(CHANNEL);
-  await channel.subscribe(onMessage);
+  channel.on("failed", s => keyProblem(s.reason));
+  try { await channel.subscribe(onMessage); }
+  catch (e) { keyProblem(e); }
+}
+function keyProblem(e) {
+  const denied = e && (e.code === 40160 || /capability/i.test(e.message || ""));
+  setStatus(denied ? "מפתח ה-Ably לא מורשה לערוץ " + CHANNEL : "שגיאת Ably: " + ((e && e.message) || e), "bad");
 }
 
 async function place() {
