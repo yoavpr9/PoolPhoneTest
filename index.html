@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#06120c">
-<title>שולחן סנוקר</title>
+<title>שולחן פול</title>
 <style>
   :root{ --bg:#06120c; --ink:#f3efe4; --muted:#b9c4b8; --accent:#e8c35a; --danger:#e0645a; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -63,8 +63,8 @@
 </div>
 
 <div class="overlay" id="start">
-  <h1>🎱 בעיני הכדור הלבן</h1>
-  <p>אתם הכדור הלבן. השולחן מוכן לפתיחה. לחצו "התחילו", ואז לחצו על הכפתור בתחנה, ותרגישו את המכה מבפנים.</p>
+  <h1>🎱 פול בעיני הכדור הלבן</h1>
+  <p>אתם הכדור הלבן. 15 כדורים מסודרים במשולש ומחכים לשבירה. לחצו "התחילו", ואז לחצו על הכפתור בתחנה, ותרגישו את המכה מבפנים.</p>
   <button class="btn" id="go">התחילו</button>
 </div>
 <div class="overlay" id="busy" hidden>
@@ -93,7 +93,7 @@ const DEMO = params.has("demo");
 // ?overview=x,y,z  -> a fixed camera that shows the whole room (for checking the scene)
 const OVERVIEW = params.has("overview") ? (params.get("overview") || "0,16,26").split(",").map(Number) : null;
 // ?style=classic|toon|lowpoly|voxel|clay|paper  -> how the dogs are drawn
-const STYLE = (params.get("style") || "classic").toLowerCase();
+const STYLE = (params.get("style") || "pixar").toLowerCase();
 const $ = id => document.getElementById(id);
 
 // ================================================================ table geometry (physics units: cloth is 1000 wide)
@@ -106,37 +106,43 @@ const T = (() => {
 const pockets = [
   [0, 0], [T.w, 0], [-T.r * 0.4, T.h / 2], [T.w + T.r * 0.4, T.h / 2], [0, T.h], [T.w, T.h],
 ];
-function spot(name) {
-  const yb = T.baulkY, cx = T.cx;
-  switch (name) {
-    case "yellow": return [cx + T.dR, yb];
-    case "green":  return [cx - T.dR, yb];
-    case "brown":  return [cx, yb];
-    case "blue":   return [cx, T.h * 0.5];
-    case "pink":   return [cx, T.h * 0.25];
-    case "black":  return [cx, T.h * 0.0908];
-  }
-}
-const COLORS = { cue:"#f4f1e6", red:"#c4161c", yellow:"#f2c919", green:"#1f8a3a", brown:"#7a4a22", blue:"#1f4fc4", pink:"#f07aa8", black:"#151515" };
-const VALUE = { red:1, yellow:2, green:3, brown:4, blue:5, pink:6, black:7 };
+// pool table marks: head string (behind it the cue ball starts), foot spot (the apex of the rack)
+const HEAD_Y = T.h * 0.75, FOOT_Y = T.h * 0.25;
+// 1-7 solids, 8 black, 9-15 stripes (same colours as 1-7)
+const BALL_COL = ["#f4f1e6", "#f2c21b", "#1d4fc4", "#d0241c", "#5b2a8c", "#f07a12", "#1d8a3e", "#7a1f24", "#151515"];
+const ballColor = n => n === 0 ? BALL_COL[0] : BALL_COL[n > 8 ? n - 8 : n];
+const COLORS = new Proxy({}, { get: (_, k) => k === "cue" ? BALL_COL[0] : ballColor(parseInt(String(k).slice(1), 10)) });
 
 // ================================================================ balls + rules
 let balls = [], cue = null, potted = 0, points = 0, shots = 0, shotRunning = false, queuedStrike = false;
-const CUE_HOME = () => [T.cx - T.dR * 0.45, T.baulkY + T.dR * 0.35];
+const CUE_HOME = () => [T.w / 2 + T.w * 0.08, HEAD_Y + T.r * 2];   // just behind the head string
 
 function rack() {
   for (const b of balls) if (b.mesh) scene.remove(b.mesh);
   balls = []; potted = 0; points = 0; shots = 0;
   const r = T.r, gap = r * 0.04;
   cue = mk("cue", ...CUE_HOME());
-  for (const c of ["yellow","green","brown","blue","pink","black"]) mk(c, ...spot(c));
-  const [px, py] = spot("pink");
-  const apexY = py - (2 * r + gap * 3), dy = (2 * r + gap) * Math.sqrt(3) / 2;
-  for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++) mk("red", px + (i - row / 2) * (2 * r + gap), apexY - row * dy);
+  // 8-ball rack: apex on the foot spot, 8 in the middle of row 3, a solid and a stripe in the back corners
+  const order = rackOrder();
+  const dy = (2 * r + gap) * Math.sqrt(3) / 2;
+  let k = 0;
+  for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++) mk("b" + order[k++], T.w / 2 + (i - row / 2) * (2 * r + gap), FOOT_Y - row * dy);
   updateScore();
   aimFor(true);
   cam.heading = aim.a;
 }
+function rackOrder() {
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const solids = shuffle([1, 2, 3, 4, 5, 6, 7]), stripes = shuffle([9, 10, 11, 12, 13, 14, 15]);
+  const out = new Array(15);
+  out[4] = 8;                                   // row 3, middle
+  const flip = Math.random() < 0.5;
+  out[10] = flip ? solids.pop() : stripes.pop(); out[14] = flip ? stripes.pop() : solids.pop();   // back corners
+  const rest = shuffle(solids.concat(stripes));
+  for (let i = 0; i < 15; i++) if (out[i] === undefined) out[i] = rest.pop();
+  return out;
+}
+const numOf = b => b.kind === "cue" ? 0 : parseInt(b.kind.slice(1), 10);
 function mk(kind, x, y) {
   const b = { kind, x, y, vx: 0, vy: 0, on: true, sink: 0, drop: 0 };
   b.mesh = makeBallMesh(kind);
@@ -150,13 +156,13 @@ const aim = { a: -Math.PI / 2, power: 1 };
 function aimFor(isBreak) {
   if (!cue.on) return;
   let target;
-  const reds = balls.filter(b => b.on && b.kind === "red");
+  const objects = balls.filter(b => b.on && b !== cue);
+  const others = objects.filter(b => numOf(b) !== 8);
   if (isBreak || shots === 0) {
-    const [px, py] = spot("pink");
-    target = { x: px + T.r * 1.05, y: py - T.r * 2 - (2 * T.r) * 0.87 };
+    target = { x: T.w / 2 + T.r * 0.15, y: FOOT_Y };          // full-ball break into the apex
     aim.power = 1;
   } else {
-    const pool = reds.length ? reds : balls.filter(b => b.on && b.kind !== "cue");
+    const pool = others.length ? others : objects;               // the 8 only when it's the last one
     let best = null;
     for (const b of pool) for (const [px, py] of pockets) {
       const bpL = Math.hypot(px - b.x, py - b.y), ux = (px - b.x) / bpL, uy = (py - b.y) / bpL;
@@ -183,6 +189,7 @@ function strike() {
   // the stick appears, draws back and thrusts; the ball leaves at contact (~0.14 s)
   Object.assign(stick, { visible: true, t: 0, a: aim.a, x: cue.x, y: cue.y, launched: false });
   shotRunning = true;
+  firstHit = null;
 }
 const CONTACT_T = 0;      // no visible cue stick: the ball leaves the moment the press arrives
 function launch() {
@@ -230,7 +237,10 @@ function step(dt) {
         a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny;
         const s = Math.min(1, -rv / (T.w * 3));
         sound.click(s);
-        if (a === cue || b === cue) cam.shake = Math.max(cam.shake, s * 0.8);
+        if (a === cue || b === cue) {
+          cam.shake = Math.max(cam.shake, s * 0.8);
+          if (shotRunning && !firstHit) { firstHit = a === cue ? b : a; cam.follow = firstHit; cam.followHold = 0.6; cam.blend = 0; }
+        }
       }
     }
   }
@@ -240,25 +250,29 @@ function pot(b, px, py) {
   b.on = false; b.vx = b.vy = 0; b.x = px; b.y = py; b.drop = 0.001;
   sound.pot();
   if (b.kind === "cue") { foulThisShot = true; return; }
-  potted++; points += VALUE[b.kind] || 0;
+  const n = numOf(b);
+  if (n === 8 && balls.some(o => o.on && o !== cue && numOf(o) !== 8)) {   // the 8 too early: game lost
+    eightEarly = true; updateScore(); return;
+  }
+  potted++; points += 1;
   pottedThisShot++;
+  if (n === 8) eightWin = true;
   if (bar && pottedThisShot === 1) { bar.cheer(); sound.cheer(); }
-  if (b.kind !== "red") b.respot = true;
   updateScore();
 }
 const allStopped = () => balls.every(b => !b.on || (b.vx === 0 && b.vy === 0));
-let pottedThisShot = 0, foulThisShot = false, missStreak = 0;
+let pottedThisShot = 0, foulThisShot = false, missStreak = 0, firstHit = null, eightEarly = false, eightWin = false;
 function afterShot() {
   shotRunning = false;
   // the crowd: a foul (cue ball in a pocket) or three misses in a row -> they throw things at you
   if (pottedThisShot === 0 || foulThisShot) missStreak++; else missStreak = 0;
-  if (bar && (foulThisShot || missStreak >= 3)) { missStreak = 0; bar.jeer(camera.position); sound.boo(); }
-  pottedThisShot = 0; foulThisShot = false;
-  for (const b of balls) if (b.respot) { [b.x, b.y] = spot(b.kind); b.on = true; b.respot = false; b.drop = 0; nudgeFree(b); }
+  if (bar && (foulThisShot || eightEarly || missStreak >= 3)) { missStreak = 0; bar.jeer(camera.position); sound.boo(); }
+  const lost = eightEarly, won = eightWin;
+  pottedThisShot = 0; foulThisShot = false; eightEarly = false; eightWin = false;
   if (!cue.on) { cue.on = true; cue.drop = 0; [cue.x, cue.y] = CUE_HOME(); nudgeFree(cue); }
-  if (!balls.some(b => b.on && b.kind === "red") || shots >= 12) {
-    setStatusTemp("שולחן חדש!");
-    setTimeout(() => { rack(); showHint(); }, 1400);
+  if (lost || won || !balls.some(b => b.on && b !== cue) || shots >= 25) {
+    setStatusTemp(lost ? "ה-8 נכנס מוקדם מדי! משחק חדש" : won ? "ניצחת! משחק חדש" : "שולחן חדש!");
+    setTimeout(() => { rack(); showHint(); }, lost || won ? 2600 : 1400);
     return;
   }
   aimFor(false);
@@ -285,6 +299,7 @@ scene = new THREE.Scene();
 scene.background = new THREE.Color(0x120a05);
 scene.fog = new THREE.Fog(0x120a05, 30, 75);
 camera = new THREE.PerspectiveCamera(62, 1, 0.02, 140);
+if (renderer && STYLE === "pixar") { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; }
 if (renderer) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -313,10 +328,9 @@ if (renderer) {
   g.fillStyle = grad; g.fillRect(0, 0, 512, 1024);
   for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? "#ffffff06" : "#00000008"; g.fillRect(Math.random() * 512, Math.random() * 1024, 1, 2); }
   g.strokeStyle = "#ffffffaa"; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(0, T.baulkY * k); g.lineTo(512, T.baulkY * k); g.stroke();
-  g.beginPath(); g.arc(T.cx * k, T.baulkY * k, T.dR * k, 0, Math.PI); g.stroke();
+  g.beginPath(); g.moveTo(0, HEAD_Y * k); g.lineTo(512, HEAD_Y * k); g.stroke();      // head string
   g.fillStyle = "#ffffffcc";
-  for (const s of ["yellow","green","brown","blue","pink","black"]) { const [sx, sy] = spot(s); g.beginPath(); g.arc(sx * k, sy * k, 2.5, 0, 7); g.fill(); }
+  for (const sy of [FOOT_Y, HEAD_Y]) { g.beginPath(); g.arc(256, sy * k, 3, 0, 7); g.fill(); }
   const clothTex = new THREE.CanvasTexture(tc);
   clothTex.anisotropy = renderer ? renderer.capabilities.getMaxAnisotropy() : 1;
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: clothTex, roughness: 0.95 }));
@@ -373,7 +387,20 @@ function makeBallMesh(kind) {
     for (const [u, v] of [[0.1, 0.5], [0.35, 0.5], [0.6, 0.5], [0.85, 0.5], [0.5, 0.1], [0.5, 0.9]]) { g.beginPath(); g.arc(u * 256, v * 128, 7, 0, 7); g.fill(); }
     mat = new THREE.MeshPhysicalMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05 });
   } else {
-    mat = new THREE.MeshPhysicalMaterial({ color: COLORS[kind], roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
+    const n = parseInt(kind.slice(1), 10), col = ballColor(n), stripe = n > 8;
+    const c = document.createElement("canvas"); c.width = 512; c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = stripe ? "#f4f1e6" : col; g.fillRect(0, 0, 512, 256);
+    if (stripe) { g.fillStyle = col; g.fillRect(0, 256 * 0.27, 512, 256 * 0.46); }
+    for (const u of [0.25, 0.75]) {                   // number on both sides
+      g.save(); g.translate(u * 512, 128); g.scale(0.55, 1);
+      g.fillStyle = "#f8f6ee"; g.beginPath(); g.arc(0, 0, 40, 0, 7); g.fill(); g.restore();
+      g.save(); g.translate(u * 512, 130); g.scale(0.6, 1);
+      g.fillStyle = "#111"; g.font = "bold 52px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(n), 0, 2); g.restore();
+    }
+    const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    mat = new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
   }
   const m = new THREE.Mesh(ballGeo, mat);
   m.castShadow = true; m.receiveShadow = true;
@@ -403,20 +430,101 @@ const stickGroup = new THREE.Group();
   scene.add(stickGroup);
 })();
 
+// ================================================================ aim projection: where the cue ball goes and what it hits
+const guide = (() => {
+  const grp = new THREE.Group(); scene.add(grp);
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.85, depthWrite: false });
+  const line2Mat = new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.6, depthWrite: false });
+  const tanMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false });
+  const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-Math.PI / 2);     // lies on the cloth, length along local z
+  const mkLine = m => { const l = new THREE.Mesh(flat, m); grp.add(l); return l; };
+  const aimLine = mkLine(lineMat), objLine = mkLine(line2Mat), tanLine = mkLine(tanMat);
+  const ghost = new THREE.Mesh(new THREE.RingGeometry(BR * 0.86, BR, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+  ghost.rotation.x = -Math.PI / 2; grp.add(ghost);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(BR * 0.22, 20), new THREE.MeshBasicMaterial({ color: 0xfff27a, depthWrite: false }));
+  dot.rotation.x = -Math.PI / 2; grp.add(dot);
+  const Y = 0.004, W_LINE = BR * 0.16;
+  function place(l, x1, y1, x2, y2, w) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    l.visible = L > 1;
+    l.scale.set(w, 1, L * S);
+    l.position.set(wx((x1 + x2) / 2), Y, wz((y1 + y2) / 2));
+    l.rotation.y = Math.atan2(dx, dy);
+  }
+  // distance along (dx,dy) from (x,y) to the cushion
+  function toCushion(x, y, dx, dy) {
+    const r = T.r; let t = Infinity;
+    if (dx > 0) t = Math.min(t, (T.w - r - x) / dx); if (dx < 0) t = Math.min(t, (r - x) / dx);
+    if (dy > 0) t = Math.min(t, (T.h - r - y) / dy); if (dy < 0) t = Math.min(t, (r - y) / dy);
+    return Math.max(0, t);
+  }
+  function update() {
+    const show = startedPlaying && !shotRunning && cue.on && !OVERVIEW;
+    grp.visible = show; if (!show) return;
+    const dx = Math.cos(aim.a), dy = Math.sin(aim.a);
+    // first ball on the path: |c + d t - b| = 2r
+    let hit = null, tHit = Infinity;
+    for (const b of balls) {
+      if (b === cue || !b.on) continue;
+      const ox = cue.x - b.x, oy = cue.y - b.y, B = ox * dx + oy * dy, C = ox * ox + oy * oy - 4 * T.r * T.r;
+      const disc = B * B - C; if (disc < 0) continue;
+      const t = -B - Math.sqrt(disc);
+      if (t > 0 && t < tHit) { tHit = t; hit = b; }
+    }
+    const tWall = toCushion(cue.x, cue.y, dx, dy);
+    if (hit && tHit < tWall) {
+      const gx = cue.x + dx * tHit, gy = cue.y + dy * tHit;
+      place(aimLine, cue.x, cue.y, gx, gy, W_LINE);
+      ghost.visible = true; ghost.position.set(wx(gx), Y + 0.001, wz(gy));
+      // the object ball leaves along the line of centres
+      let nx = hit.x - gx, ny = hit.y - gy; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl;
+      const L2 = Math.min(toCushion(hit.x, hit.y, nx, ny), T.w * 0.9);
+      place(objLine, hit.x, hit.y, hit.x + nx * L2, hit.y + ny * L2, W_LINE * 0.8);
+      dot.visible = true; dot.position.set(wx(hit.x + nx * L2), Y + 0.001, wz(hit.y + ny * L2));
+      // the cue ball glances off along the tangent
+      const dot_ = dx * nx + dy * ny; let tx = dx - dot_ * nx, ty = dy - dot_ * ny; const tl = Math.hypot(tx, ty);
+      if (tl > 0.05) { tx /= tl; ty /= tl; const L3 = Math.min(toCushion(gx, gy, tx, ty), T.w * 0.35); place(tanLine, gx, gy, gx + tx * L3, gy + ty * L3, W_LINE * 0.6); }
+      else tanLine.visible = false;
+    } else {
+      const ex = cue.x + dx * tWall, ey = cue.y + dy * tWall;
+      place(aimLine, cue.x, cue.y, ex, ey, W_LINE);
+      ghost.visible = true; ghost.position.set(wx(ex), Y + 0.001, wz(ey));
+      // bounce off the cushion
+      let rx = dx, ry = dy;
+      if (ex <= T.r + 0.5 || ex >= T.w - T.r - 0.5) rx = -rx; else ry = -ry;
+      const L2 = Math.min(toCushion(ex, ey, rx, ry), T.w * 0.5);
+      place(objLine, ex, ey, ex + rx * L2, ey + ry * L2, W_LINE * 0.7);
+      dot.visible = false; tanLine.visible = false;
+    }
+    lineMat.opacity = 0.65 + Math.sin(performance.now() / 250) * 0.2;
+  }
+  return { update };
+})();
+
 // ================================================================ camera: rides behind the cue ball
-const cam = { heading: -Math.PI / 2, shake: 0, x: 0, y: 0 };
+const cam = { heading: -Math.PI / 2, shake: 0, x: 0, y: 0, follow: null, followHold: 0, blend: 1 };
 const CAM_BACK = 2.6, CAM_UP = 1.05, LOOK_AHEAD = 3.6;
 function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
 function updateCamera(dt) {
-  // follow the cue ball (or the pocket it fell into)
-  const sp = Math.hypot(cue.vx, cue.vy);
+  // ride the cue ball; when it hits a ball, ride that ball until it stops, then come back
+  let rider = cue;
+  if (cam.follow) {
+    const f = cam.follow;
+    const moving = f.on && (f.vx || f.vy);
+    const sinking = !f.on && f.drop > 0 && f.drop < 1;
+    if (moving || sinking || cam.followHold > 0) { rider = f; if (!moving && !sinking) cam.followHold -= dt; }
+    else { cam.follow = null; cam.blend = 0; }
+  }
+  const sp = Math.hypot(rider.vx, rider.vy);
   let want = cam.heading;
-  if (cue.on && sp > T.w * 0.05) want = Math.atan2(cue.vy, cue.vx);
+  if (sp > T.w * 0.05) want = Math.atan2(rider.vy, rider.vx);
   else if (!shotRunning && cue.on) want = aim.a;
   const rate = shotRunning ? 3.2 : ROT.dir ? 12 : 1.6;
   cam.heading += angDiff(cam.heading, want) * Math.min(1, rate * dt);
-  cam.x += (cue.x - cam.x) * Math.min(1, 12 * dt);
-  cam.y += (cue.y - cam.y) * Math.min(1, 12 * dt);
+  cam.blend = Math.min(1, (cam.blend || 0) + dt * 2.5);         // soft hand-over between balls
+  const follow = 3 + cam.blend * 9;
+  cam.x += (rider.x - cam.x) * Math.min(1, follow * dt);
+  cam.y += (rider.y - cam.y) * Math.min(1, follow * dt);
   const hx = Math.cos(cam.heading), hz = Math.sin(cam.heading);
   const bx = wx(cam.x), bz = wz(cam.y);
   const sh = cam.shake * 0.05; cam.shake = Math.max(0, cam.shake - dt * 3);
@@ -536,9 +644,10 @@ function frame(now) {
 
   rotateAim(dt);
   updateCamera(dt);
+  guide.update();
   if (bar) { _cueWorld.set(wx(cue.x), BR, wz(cue.y)); bar.update(dt, now / 1000, _cueWorld, camera.position); }
   splat.draw(dt);
-  if (shotRunning && allStopped() && !stick.visible) afterShot();
+  if (shotRunning && allStopped() && !stick.visible && !cam.follow) afterShot();
   if (renderer) renderer.render(scene, camera);
   drawMap();
   requestAnimationFrame(frame);
@@ -598,7 +707,7 @@ const statusEl = $("status"), dot = $("dot"), hint = $("hint"), flash = $("flash
 let startedPlaying = false, statusBase = "";
 function setStatus(text, kind) { statusBase = text; statusEl.textContent = text; dot.className = kind || ""; }
 function setStatusTemp(text) { statusEl.textContent = text; setTimeout(() => statusEl.textContent = statusBase, 1800); }
-function updateScore() { $("score").textContent = potted ? `נכנסו ${potted} · ${points} נק׳` : ""; }
+function updateScore() { $("score").textContent = potted ? `נכנסו ${potted}` : ""; }
 function showHint() {
   hint.innerHTML = shots === 0 ? "כוונו עם <b>A</b> / <b>B</b>, ולחצו על <b>הכפתור</b> כדי לשבור!" : "כוונו עם <b>A</b> / <b>B</b>, ואז <b>הכפתור</b> למכה";
   hint.style.opacity = 1;
