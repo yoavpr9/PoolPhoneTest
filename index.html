@@ -34,8 +34,9 @@
   .btn{border:0;border-radius:14px;padding:16px 30px;font-size:20px;font-weight:700;cursor:pointer;
     background:var(--accent);color:#1b1404;box-shadow:0 6px 18px #0008}
   .btn.ghost{background:#ffffff26;color:var(--ink);font-weight:500;font-size:15px;padding:9px 16px}
-  #demo .btn{white-space:nowrap;padding:9px 12px} #demo{position:fixed;z-index:3;left:50%;transform:translateX(-50%);direction:ltr;
+  #demo .btn{white-space:nowrap;padding:9px 12px} #demo{flex-wrap:wrap;justify-content:center;width:calc(100% - 24px);position:fixed;z-index:3;left:50%;transform:translateX(-50%);direction:ltr;
     bottom:calc(env(safe-area-inset-bottom) + 50px);display:flex;gap:8px}
+  #splat{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
   #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;z-index:1;transition:opacity .25s}
   #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
 </style>
@@ -44,6 +45,7 @@
 <canvas id="view"></canvas>
 <canvas id="map"></canvas>
 <div id="flash"></div>
+<canvas id="splat"></canvas>
 <div id="nogl" hidden>הטלפון הזה לא מצליח להציג תלת-ממד (WebGL).</div>
 
 <div id="bar">
@@ -56,6 +58,8 @@
   <button class="btn ghost" id="demoR">B ▶</button>
   <button class="btn ghost" id="demoStrike">STRIKE (דמו)</button>
   <button class="btn ghost" id="demoReset">שולחן חדש</button>
+  <button class="btn ghost" id="demoCheer">🎉</button>
+  <button class="btn ghost" id="demoJeer">🍸</button>
 </div>
 
 <div class="overlay" id="start">
@@ -88,6 +92,8 @@ const params = new URLSearchParams(location.search);
 const DEMO = params.has("demo");
 // ?overview=x,y,z  -> a fixed camera that shows the whole room (for checking the scene)
 const OVERVIEW = params.has("overview") ? (params.get("overview") || "0,16,26").split(",").map(Number) : null;
+// ?style=classic|toon|lowpoly|voxel|clay|paper  -> how the dogs are drawn
+const STYLE = (params.get("style") || "classic").toLowerCase();
 const $ = id => document.getElementById(id);
 
 // ================================================================ table geometry (physics units: cloth is 1000 wide)
@@ -178,7 +184,7 @@ function strike() {
   Object.assign(stick, { visible: true, t: 0, a: aim.a, x: cue.x, y: cue.y, launched: false });
   shotRunning = true;
 }
-const CONTACT_T = 0.14;
+const CONTACT_T = 0;      // no visible cue stick: the ball leaves the moment the press arrives
 function launch() {
   stick.launched = true;
   const v = T.w * (aim.power * 3.6 + 0.4);
@@ -233,14 +239,21 @@ function bump(b) { const s = Math.hypot(b.vx, b.vy) / (T.w * 4); if (s > 0.05) {
 function pot(b, px, py) {
   b.on = false; b.vx = b.vy = 0; b.x = px; b.y = py; b.drop = 0.001;
   sound.pot();
-  if (b.kind === "cue") return;
+  if (b.kind === "cue") { foulThisShot = true; return; }
   potted++; points += VALUE[b.kind] || 0;
+  pottedThisShot++;
+  if (bar && pottedThisShot === 1) { bar.cheer(); sound.cheer(); }
   if (b.kind !== "red") b.respot = true;
   updateScore();
 }
 const allStopped = () => balls.every(b => !b.on || (b.vx === 0 && b.vy === 0));
+let pottedThisShot = 0, foulThisShot = false, missStreak = 0;
 function afterShot() {
   shotRunning = false;
+  // the crowd: a foul (cue ball in a pocket) or three misses in a row -> they throw things at you
+  if (pottedThisShot === 0 || foulThisShot) missStreak++; else missStreak = 0;
+  if (bar && (foulThisShot || missStreak >= 3)) { missStreak = 0; bar.jeer(camera.position); sound.boo(); }
+  pottedThisShot = 0; foulThisShot = false;
   for (const b of balls) if (b.respot) { [b.x, b.y] = spot(b.kind); b.on = true; b.respot = false; b.drop = 0; nudgeFree(b); }
   if (!cue.on) { cue.on = true; cue.drop = 0; [cue.x, cue.y] = CUE_HOME(); nudgeFree(cue); }
   if (!balls.some(b => b.on && b.kind === "red") || shots >= 12) {
@@ -345,7 +358,8 @@ if (renderer) {
 
 // the room and its regulars (lib/bar.js)
 let bar = null;
-try { bar = window.buildBar(THREE, scene, { W: T.w * S, H: T.h * S, floorY: -4.5 }); } catch (e) { console.error(e); }
+try { bar = window.buildBar(THREE, scene, { W: T.w * S, H: T.h * S, floorY: -4.5, style: STYLE }); } catch (e) { console.error(e); }
+if (bar) bar.onHit((kind, color) => splat.hit(kind, color));
 const _cueWorld = new THREE.Vector3();
 
 // balls: smooth spheres; the cue ball has a few small dots so you can SEE it rolling
@@ -409,7 +423,7 @@ function updateCamera(dt) {
   const jx = (Math.random() - 0.5) * sh, jy = (Math.random() - 0.5) * sh;
   camera.position.set(bx - hx * CAM_BACK + jx, CAM_UP + BR + jy, bz - hz * CAM_BACK);
   camera.lookAt(bx + hx * LOOK_AHEAD, 0.1, bz + hz * LOOK_AHEAD);
-  if (OVERVIEW) { camera.position.set(OVERVIEW[0], OVERVIEW[1], OVERVIEW[2]); camera.lookAt(0, -1, 0); }
+  if (OVERVIEW) { camera.position.set(OVERVIEW[0], OVERVIEW[1], OVERVIEW[2]); camera.lookAt(OVERVIEW[3] || 0, OVERVIEW[4] === undefined ? -1 : OVERVIEW[4], OVERVIEW[5] || 0); }
 }
 
 function resize() {
@@ -423,6 +437,52 @@ function resize() {
   map.width = Math.round(mw * 2); map.height = Math.round(mh * 2);
   map.style.width = mw + "px"; map.style.height = mh + "px";
 }
+
+// ================================================================ things hitting the screen
+const splat = (() => {
+  const c = $("splat"), g = c.getContext("2d"), list = [];
+  function fit() { const d = Math.min(devicePixelRatio || 1, 2); c.width = innerWidth * d; c.height = innerHeight * d; g.setTransform(d, 0, 0, d, 0, 0); }
+  addEventListener("resize", fit); fit();
+  const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
+  function hit(kind, color) {
+    const W = innerWidth, H = innerHeight;
+    const x = W * (0.2 + Math.random() * 0.6), y = H * (0.2 + Math.random() * 0.5);
+    const wet = kind === "drink" || kind === "glass";
+    const col = kind === "drink" ? hex(color || 0xff8fb8) : kind === "glass" ? "#dfe9f0" : kind === "chalk" ? "#3d7fd1" : "#3a3a3a";
+    const r = Math.min(W, H) * (wet ? 0.11 : 0.07) * (0.8 + Math.random() * 0.5);
+    const blobs = [];
+    for (let i = 0; i < 14; i++) { const a = Math.random() * 7, d = r * (0.6 + Math.random() * 1.1); blobs.push([Math.cos(a) * d, Math.sin(a) * d, r * (0.08 + Math.random() * 0.25)]); }
+    const drips = wet ? Array.from({ length: 6 }, () => ({ x: (Math.random() - 0.5) * r * 1.4, w: r * (0.06 + Math.random() * 0.08), len: 0, speed: r * (0.4 + Math.random() * 1.2) })) : [];
+    const sparks = wet ? [] : Array.from({ length: 16 }, () => ({ a: Math.random() * 7, d: 0, v: r * (2 + Math.random() * 3) }));
+    list.push({ x, y, r, col, wet, glass: kind === "glass", blobs, drips, sparks, age: 0 });
+    cam.shake = Math.max(cam.shake, 0.9);
+    sound.splash();
+    if (navigator.vibrate) navigator.vibrate(30);
+  }
+  function draw(dt) {
+    if (!list.length) return;
+    g.clearRect(0, 0, c.width, c.height);
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = list[i]; s.age += dt;
+      const alpha = Math.max(0, 1 - Math.max(0, s.age - 2.2) / 1.3);
+      if (alpha <= 0) { list.splice(i, 1); continue; }
+      g.globalAlpha = alpha * (s.wet ? 0.85 : 0.9);
+      g.fillStyle = s.col;
+      g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
+      for (const [bx, by, br] of s.blobs) { g.beginPath(); g.arc(s.x + bx, s.y + by, br, 0, 7); g.fill(); }
+      for (const d of s.drips) { d.len = Math.min(s.r * 3, d.len + d.speed * dt); g.fillRect(s.x + d.x - d.w / 2, s.y, d.w, s.r * 0.6 + d.len); g.beginPath(); g.arc(s.x + d.x, s.y + s.r * 0.6 + d.len, d.w * 0.8, 0, 7); g.fill(); }
+      if (s.wet) { g.fillStyle = "#ffffff"; g.globalAlpha = alpha * 0.35; g.beginPath(); g.ellipse(s.x - s.r * 0.35, s.y - s.r * 0.35, s.r * 0.25, s.r * 0.12, -0.6, 0, 7); g.fill(); }
+      if (s.glass) {             // a crack
+        g.strokeStyle = "#ffffff"; g.globalAlpha = alpha * 0.8; g.lineWidth = 1.5;
+        for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x + Math.cos(a) * s.r * 2.2, s.y + Math.sin(a) * s.r * 2.2); g.stroke(); }
+      }
+      for (const p of s.sparks) { p.d += p.v * dt; p.v *= 0.9; g.fillStyle = "#ff8a1a"; g.globalAlpha = alpha * Math.max(0, 1 - s.age * 1.5); g.beginPath(); g.arc(s.x + Math.cos(p.a) * p.d, s.y + Math.sin(p.a) * p.d, 2.5, 0, 7); g.fill(); }
+    }
+    g.globalAlpha = 1;
+    if (!list.length) g.clearRect(0, 0, c.width, c.height);
+  }
+  return { hit, draw };
+})();
 
 // ================================================================ minimap (whole table from above)
 const map = $("map"), mctx = map.getContext("2d");
@@ -470,13 +530,14 @@ function frame(now) {
     stickGroup.position.set(wx(stick.x) + hx * push, BR * 1.05, wz(stick.y) + hz * push);
     stickGroup.rotation.set(0, Math.atan2(-hx, -hz), 0);
     stickGroup.children[0].rotation.x = Math.PI / 2 - 0.08;              // butt slightly raised
-    stickGroup.visible = stick.t < 0.5;
-    if (stick.t >= 0.5) stick.visible = false;
+    stickGroup.visible = false;
+    if (stick.t >= 0.05) stick.visible = false;
   }
 
   rotateAim(dt);
   updateCamera(dt);
-  if (bar) { _cueWorld.set(wx(cue.x), BR, wz(cue.y)); bar.update(dt, now / 1000, _cueWorld); }
+  if (bar) { _cueWorld.set(wx(cue.x), BR, wz(cue.y)); bar.update(dt, now / 1000, _cueWorld, camera.position); }
+  splat.draw(dt);
   if (shotRunning && allStopped() && !stick.visible) afterShot();
   if (renderer) renderer.render(scene, camera);
   drawMap();
@@ -494,11 +555,41 @@ const sound = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur);
   }
+  function crowd(dur, freq, vol) {
+    const a = ctxA(); if (!a) return;
+    const n = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (0.6 + 0.4 * Math.sin(i / 900));
+    const src = a.createBufferSource(); src.buffer = n;
+    const f = a.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.7;
+    const g = a.createGain(), t = a.currentTime;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(a.destination); src.start(t);
+  }
+  function woof() {
+    const a = ctxA(); if (!a) return;
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+    o.type = "sawtooth"; const base = 250 + Math.random() * 200;
+    o.frequency.setValueAtTime(base * 1.4, t); o.frequency.exponentialRampToValueAtTime(base * 0.6, t + 0.16);
+    f.type = "lowpass"; f.frequency.value = 1200;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(f).connect(g).connect(a.destination); o.start(t); o.stop(t + 0.2);
+  }
+  function voice(a, freq, dur) {
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(), lfo = a.createOscillator(), lg = a.createGain();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(freq * 1.15, t); o.frequency.linearRampToValueAtTime(freq * 0.85, t + dur);
+    lfo.frequency.value = 5 + Math.random() * 2; lg.gain.value = 4; lfo.connect(lg).connect(o.frequency);
+    f.type = "lowpass"; f.frequency.value = 700;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(a.destination); o.start(t); lfo.start(t); o.stop(t + dur); lfo.stop(t + dur);
+  }
   return {
     unlock() { const a = ctxA(); if (a && a.state === "suspended") a.resume(); },
     hit(p) { knock(420, 0.5 * p + 0.2, 0.09); },
     click(v) { const n = performance.now(); if (n - lastClick < 25 || v < 0.03) return; lastClick = n; knock(1500, Math.min(0.35, v), 0.04); },
     pot() { knock(160, 0.35, 0.18); },
+    cheer() { crowd(1.8, 900, 0.5); for (let i = 0; i < 6; i++) setTimeout(() => woof(), 150 + Math.random() * 1300); },
+    boo() { const a = ctxA(); if (!a) return; for (let i = 0; i < 5; i++) voice(a, 110 + Math.random() * 60, 1.4); },
+    splash() { crowd(0.35, 500, 0.6); },
   };
 })();
 
@@ -632,6 +723,8 @@ if (DEMO) {
     for (const ev of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(ev, () => onMessage({ name: "ROT_STOP" }));
   }
   $("demoReset").onclick = () => { rack(); showHint(); };
+  $("demoCheer").onclick = () => { if (bar) { bar.cheer(); sound.cheer(); } };
+  $("demoJeer").onclick = () => { if (bar) { bar.jeer(camera.position); sound.boo(); } };
 }
 const keysDown = new Set();
 function keyRot() {
