@@ -189,7 +189,7 @@ $("replaceKey").onclick = () => { $("keyRow").hidden = false; $("keyInfo").hidde
 $("forgetKey").onclick = () => { store.del(LS.key); if (client) client.close(); client = null; showKeyUi(); setDot("ably", "", "אין מפתח"); };
 
 // ------------------------------------------------------------ USB (Web Serial)
-let port = null, writer = null, lastHeard = 0, lastLine = "", lastLineAt = 0, garbled = 0;
+let port = null, writer = null, openedAt = 0, lastHeard = 0, lastLine = "", lastLineAt = 0, garbled = 0;
 async function openPort(p) {
   try {
     port = p;
@@ -197,7 +197,7 @@ async function openPort(p) {
     writer = port.writable.getWriter();
     setDot("usb", "warn", "מחובר, מחכה לתשובה…");
     log("USB פתוח");
-    lastHeard = 0;
+    lastHeard = 0; openedAt = Date.now();
     await sendSerial("gateway:PING");
     readLoop();
   } catch (e) {
@@ -256,6 +256,11 @@ async function toMicrobit(line) {
   else log("micro:bit לא מחובר, לא נשלח: " + line, "err");
 }
 setInterval(() => {
+  if (port && !lastHeard && openedAt && Date.now() - openedAt > 5000) {
+    setDot("usb", "bad", "אין תשובה: ודאו שעל ה-micro:bit הזה הועלה gateway-microbit.ts, ונתקו וחברו אותו");
+    log("Connected, but no reply — is gateway-microbit.ts on this micro:bit?", "err");
+    openedAt = 0;
+  }
   if (port && lastHeard && Date.now() - lastHeard > 6000) {
     setDot("usb", "bad", "אין תשובה: נתקו וחברו את ה-micro:bit");
     log("USB delay: nothing from the gateway micro:bit for " + Math.round((Date.now() - lastHeard) / 1000) + " s", "err");
