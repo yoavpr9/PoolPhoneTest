@@ -14,36 +14,64 @@
 
 ## 1. הקבצים במאגר
 
-| קובץ | מה זה |
-|---|---|
-| `index.html` | עמוד הטלפון: שולחן הסנוקר |
-| `lib/config.js` | מקום למפתח ה-phones של Ably. מחליפים את `PASTE_PHONE_KEY_HERE` (לעולם לא את מפתח ה-Root) |
-| `microbit/snooker-station.ts` | הקוד ל-micro:bit של התחנה |
-| `snooker-qr.png` | ברקוד להדפסה |
+| קובץ | מה זה | מה עושים איתו |
+|---|---|---|
+| `index.html` | עמוד הטלפון: שולחן הסנוקר | כלום. הברקוד מוביל אליו |
+| `lib/config.js` | מקום למפתח ה-`phones` של Ably | מחליפים את `PASTE_PHONE_KEY_HERE` במפתח |
+| `gateway/index.html` | דף השער למחשב | פותחים במחשב ב-Chrome או Edge |
+| `microbit/gateway-microbit.ts` | הקוד ל-micro:bit שמחובר למחשב | מעלים ל-micro:bit הראשון |
+| `microbit/snooker-station.ts` | הקוד ל-micro:bit של התחנה | מעלים ל-micro:bit השני |
+| `snooker-qr.png` | ברקוד להדפסה | מדפיסים ומדביקים ליד התחנה |
 
 הפעלת האתר: **Settings → Pages → Source: Deploy from a branch → main / (root) → Save**.
-אחרי כ-10 דקות הדף זמין בכתובת `https://yoavpr9.github.io/PoolPhoneTest/`
+אחרי כ-10 דקות:
+- טלפון: `https://yoavpr9.github.io/PoolPhoneTest/`
+- מחשב (שער): `https://yoavpr9.github.io/PoolPhoneTest/gateway/`
+- בדיקה בלי חומרה ובלי Ably: `https://yoavpr9.github.io/PoolPhoneTest/?demo`, לוחצים **התחילו** ואז **STRIKE (דמו)**
 
-בדיקה בלי חומרה ובלי Ably: `https://yoavpr9.github.io/PoolPhoneTest/?demo`, לוחצים **התחילו** ואז **STRIKE (דמו)**.
+## 2. Ably: שני מפתחות
 
-המשחק משתמש באותה אפליקציית Ably ובאותו ערוץ `exhibit:*` כמו שאר התערוכה, ולכן דף השער הקיים (במאגר Base44-Test) מעביר את ההודעות שלו בלי שינוי.
+ב-ably.com → האפליקציה → **API Keys** יוצרים שני מפתחות, עם אותן הגדרות בדיוק:
+- הרשאות: **Publish**, **Subscribe** ו-**Presence**.
+- הגבלת ערוצים: שתי שורות נפרדות, `exhibit:*` ו-`phone`.
 
-## 2. micro:bit התחנה
-
-1. makecode.microbit.org → **New Project** → למעלה **JavaScript**.
-2. Ctrl+A, Delete, ואז מדביקים את כל `snooker-station.ts`.
-3. **Download as File** וגוררים את ה-hex לכונן MICROBIT.
-
-**השער:** micro:bit השער ודף השער נשארים כמו שהם. הם מעבירים כל הודעה בצורה `project:COMMAND`, ו-`snooker:STRIKE` היא 14 תווים, כלומר בתוך המגבלה של 19.
-**אל תחברו את MakeCode ל-micro:bit (Connect device)**, אחרת דף השער מקבל הודעות משובשות.
-
-| מסך התחנה | פירוש |
+| שם המפתח | לאן הוא הולך |
 |---|---|
-| 💤 | אין טלפון |
-| 🙂 | יש טלפון מחובר |
-| ⬆ | מכה |
+| `phones` | לקובץ `lib/config.js` במאגר |
+| `gateway` | מדביקים פעם אחת בדף השער במחשב. הוא נשמר רק בדפדפן ולא בשום קובץ |
 
-## 3. חיווט
+את מפתח ה-**Root** לא שמים בשום מקום.
+
+## 3. שני ה-micro:bit
+
+לכל אחד מהם:
+1. makecode.microbit.org → **New Project** → למעלה **JavaScript**.
+2. Ctrl+A ואז Delete, כך שהעורך ריק לגמרי.
+3. מדביקים את כל הקובץ המתאים:
+   - ה-micro:bit שמחובר למחשב מקבל את `gateway-microbit.ts`.
+   - ה-micro:bit של התחנה מקבל את `snooker-station.ts`.
+4. לוחצים על החץ הקטן ליד **Download** → **Download as File**, וגוררים את ה-hex לכונן MICROBIT.
+
+**אל תחברו את MakeCode ל-micro:bit (Connect device).** הוא "גונב" את חיבור ה-USB מדף השער.
+
+| מסך | פירוש |
+|---|---|
+| שער: ✓ | עובד. הנקודה למעלה מימין מהבהבת כל 2 שניות. למטה משמאל מהבהב = הודעה ברדיו עברה למחשב. למטה מימין מהבהב = המחשב שלח משהו |
+| תחנה: 💤 | אין טלפון |
+| תחנה: 🙂 | יש טלפון |
+| תחנה: ⬆ | מכה |
+
+## 4. המחשב (דף השער)
+
+1. סוגרים כל לשונית של MakeCode ומחברים את micro:bit השער ב-USB.
+2. פותחים ב-Chrome או Edge את `https://yoavpr9.github.io/PoolPhoneTest/gateway/`.
+3. מדביקים את מפתח ה-`gateway` ולוחצים **Connect**. הנקודה של Ably צריכה להיות ירוקה.
+4. לוחצים **Connect micro:bit** ובוחרים את ה-micro:bit. אמור להופיע **Connected — gateway ready**. בפעם הבאה הוא מתחבר לבד.
+5. משאירים את הדף פתוח כל זמן התערוכה. **מסך מלא** מציג את הברקוד בגדול.
+
+בתיבה **בדיקה בלי חומרה** לוחצים **כאילו micro:bit שלח**, וכך אפשר לבדוק שהטלפון מגיב גם בלי כפתור.
+
+## 5. חיווט התחנה
 
 ```
                      IO extender (DFRobot) עם micro:bit התחנה
@@ -75,12 +103,12 @@
 - **שהכפתור יעבוד רק כשיש טלפון:** `NEED_PHONE = true`.
 - הבוכנה של ה-JF-0826B חוזרת עם קפיץ. אם אין קפיץ, הוסיפו גומייה קטנה.
 
-## 4. QR
+## 6. QR
 
 הדפיסו את `snooker-qr.png`. הוא מוביל ל-`https://yoavpr9.github.io/PoolPhoneTest/`.
 
 
-## 5. בדיקה שלב אחר שלב
+## 7. בדיקה שלב אחר שלב
 
 1. דף השער במחשב: Ably ירוק, USB במצב *gateway ready*.
 2. בטלפון: סורקים, לוחצים **התחילו**. בלוג: `→ radio snooker:PLACED`, והתחנה מציגה 🙂.
