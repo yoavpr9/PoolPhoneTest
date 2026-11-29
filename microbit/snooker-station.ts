@@ -3,7 +3,8 @@
 //
 //  Button (DFRobot Gravity Digital Push Button)  -> P1
 //  MOSFET Power Controller (DFRobot) signal       -> P2  -> JF-0826B solenoid
-//  micro:bit button A also strikes (handy for testing).
+//  micro:bit buttons aim the cue on the phone while held:
+//    A = turn left (anticlockwise)   B = turn right (clockwise)   A+B = spin fast
 //
 //  On a press: the solenoid fires LOCALLY at once (short pulse) and
 //  "snooker:STRIKE" goes out by radio in the same instant (sent twice),
@@ -71,9 +72,34 @@ basic.forever(function () {
     basic.pause(5)
 })
 
-// micro:bit button A also strikes (handy for testing without the big button)
-input.onButtonPressed(Button.A, function () {
-    strike()
+// A / B aiming: send the state when it changes, and repeat it every second
+// while held (the phone stops by itself if it hears nothing for 2.5 s)
+let rot = "STOP"
+let rotSentAt = 0
+basic.forever(function () {
+    const a = input.buttonIsPressed(Button.A)
+    const b = input.buttonIsPressed(Button.B)
+    let now = "STOP"
+    if (a && b) now = "FAST"
+    else if (a) now = "L"
+    else if (b) now = "R"
+    const t = input.runningTime()
+    if (now != rot || (now != "STOP" && t - rotSentAt > 1000)) {
+        const changed = now != rot
+        rot = now
+        rotSentAt = t
+        radio.sendString(PROJECT + ":ROT_" + now)
+        if (changed) {
+            radio.sendString(PROJECT + ":ROT_" + now)
+            if (!striking) {
+                if (now == "L") basic.showArrow(ArrowNames.West, 0)
+                else if (now == "R") basic.showArrow(ArrowNames.East, 0)
+                else if (now == "FAST") basic.showIcon(IconNames.Diamond, 0)
+                else showState()
+            }
+        }
+    }
+    basic.pause(20)
 })
 
 // safety: if the solenoid pin is ever left on, switch it off
