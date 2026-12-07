@@ -39,6 +39,43 @@
   #splat{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
   #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;z-index:1;transition:opacity .25s}
   #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+  /* ---------- "turn your phone" overlay (shown only while the phone is upright) ---------- */
+  #rotate{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:24px;text-align:center;transition:opacity .55s ease,transform .55s ease}
+  #rotate.gone{opacity:0;transform:scale(1.25);pointer-events:none}
+  #rotate h2{margin:0;font-size:26px} #rotate p{margin:0;font-size:16px;color:var(--muted);max-width:300px;line-height:1.5}
+  .rstage{position:relative;width:200px;height:200px;display:flex;align-items:center;justify-content:center}
+  .rphone{position:relative;width:86px;height:156px;border-radius:16px;animation:rturn 3.2s cubic-bezier(.6,0,.3,1) infinite}
+  .rscreen{position:absolute;inset:9px 6px;border-radius:6px;overflow:hidden}
+  .rarrow{position:absolute;inset:0;width:200px;height:200px;animation:rarrow 3.2s ease infinite}
+  @keyframes rturn{0%,18%{transform:rotate(0)}42%,78%{transform:rotate(-90deg)}96%,100%{transform:rotate(0)}}
+  @keyframes rarrow{0%,10%{opacity:0}20%,40%{opacity:1}55%,100%{opacity:0}}
+  /* A: clean */
+  #rotate.rot-a{background:#06120c}
+  .rot-a .rphone{border:4px solid var(--ink)} .rot-a .rphone::after{content:"";position:absolute;bottom:4px;left:50%;width:20px;height:3px;margin-left:-10px;border-radius:2px;background:var(--ink)}
+  .rot-a .rscreen,.rot-a .rballs,.rot-a .rneon{display:none} .rot-a .rarrow path{stroke:var(--accent)}
+  /* B: little pool table inside the phone */
+  #rotate.rot-b{background:radial-gradient(circle at 50% 40%,#1d4a2f,#06120c 70%)}
+  .rot-b .rphone{background:#111;border:4px solid #2a2a2a;box-shadow:0 10px 30px #000a,inset 0 0 0 2px #444}
+  .rot-b .rscreen{background:#1f8a4c;border:5px solid #6b3b1a}
+  .rot-b .rscreen i{position:absolute;width:12px;height:12px;border-radius:50%;background:#050505;margin:-6px}
+  .rot-b .rscreen i:nth-child(1){left:0;top:0}.rot-b .rscreen i:nth-child(2){right:-12px;top:0}.rot-b .rscreen i:nth-child(3){left:0;top:50%}
+  .rot-b .rscreen i:nth-child(4){right:-12px;top:50%}.rot-b .rscreen i:nth-child(5){left:0;bottom:-12px}.rot-b .rscreen i:nth-child(6){right:-12px;bottom:-12px}
+  .rcue,.r8{position:absolute;width:12px;height:12px;border-radius:50%;left:50%;margin-left:-6px}
+  .rcue{background:radial-gradient(circle at 35% 30%,#fff,#ccc);top:78%;animation:rcue 3.2s ease-in infinite}
+  .r8{background:radial-gradient(circle at 35% 30%,#555,#000);top:30%;animation:r8 3.2s ease-out infinite}
+  .r8::after{content:"";position:absolute;inset:3.5px;border-radius:50%;background:#fff}
+  @keyframes rcue{0%,42%{top:78%}58%{top:36%}62%,100%{top:40%}}
+  @keyframes r8{0%,57%{top:30%;left:50%;opacity:1}72%{top:-2%;left:4%;opacity:1}76%,100%{top:-2%;left:4%;opacity:0}}
+  .rot-b .rarrow path{stroke:#fff8} .rot-b .rneon{display:none}
+  /* C: neon bar sign */
+  #rotate.rot-c{background:repeating-linear-gradient(90deg,#1b0f08 0 46px,#140a05 46px 50px)}
+  .rot-c .rphone{border:4px solid #ff5fa2;box-shadow:0 0 8px #ff5fa2,0 0 22px #ff2f86,inset 0 0 10px #ff2f86;animation:rturn 3.2s cubic-bezier(.6,0,.3,1) infinite,rflick 4s steps(1) infinite}
+  .rot-c .rscreen,.rot-c .rballs{display:none}
+  .rot-c .rarrow path{stroke:#5ff0ff;filter:drop-shadow(0 0 4px #5ff0ff)}
+  .rot-c h2{color:#ffe9f3;text-shadow:0 0 6px #ff5fa2,0 0 16px #ff2f86,0 0 30px #ff2f86;animation:rflick 5s steps(1) infinite .7s}
+  .rot-c p{color:#bff8ff;text-shadow:0 0 6px #5ff0ff}
+  @keyframes rflick{0%,100%{opacity:1}31%{opacity:.35}32%{opacity:1}34%{opacity:.5}35%{opacity:1}}
 </style>
 </head>
 <body>
@@ -75,6 +112,16 @@
   <h1>תודה שביקרתם!</h1>
   <p>אפשר לסגור את הלשונית.</p>
   <button class="btn ghost" id="again">לשחק שוב</button>
+</div>
+
+
+<div id="rotate" hidden>
+  <div class="rstage">
+    <svg class="rarrow" viewBox="0 0 200 200" fill="none"><path d="M150 52 A72 72 0 0 0 60 40" stroke-width="5" stroke-linecap="round"/><path d="M68 28 L58 41 L73 48" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="rphone"><div class="rscreen"><i></i><i></i><i></i><i></i><i></i><i></i><span class="rcue"></span><span class="r8"></span></div></div>
+  </div>
+  <h2>סובבו את הטלפון לרוחב</h2>
+  <p>השולחן רחב יותר כשמחזיקים את הטלפון לרוחב.</p>
 </div>
 
 <!-- exact versions on purpose -->
@@ -538,7 +585,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   if (renderer) renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.fov = w < h ? 68 : 52;          // a bit wider on a portrait phone
+  camera.fov = w < h ? 68 : 58;          // landscape is the main view; 58 keeps the sign and dogs in frame
   camera.updateProjectionMatrix();
   // minimap
   const mh = Math.min(170, h * 0.24), mw = mh / 2;
@@ -847,6 +894,19 @@ addEventListener("keydown", e => {
   if (e.code === "Space") onMessage({ name: "STRIKE" });
   if (e.key === "r") { rack(); showHint(); }
 });
+
+// ================================================================ "turn your phone" overlay (?rotate=a|b|c)
+const rotEl = $("rotate");
+rotEl.classList.add("rot-" + ((params.get("rotate") || "b").toLowerCase()));
+let rotTimer = 0;
+function rotCheck() {
+  clearTimeout(rotTimer);
+  if (innerHeight > innerWidth) { rotEl.hidden = false; requestAnimationFrame(() => rotEl.classList.remove("gone")); }
+  else if (!rotEl.hidden) { rotEl.classList.add("gone"); rotTimer = setTimeout(() => { rotEl.hidden = true; }, 600); }
+}
+addEventListener("resize", rotCheck);
+addEventListener("orientationchange", () => setTimeout(rotCheck, 200));
+rotEl.classList.add("gone"); rotCheck();
 
 addEventListener("resize", resize);
 resize(); rack();
