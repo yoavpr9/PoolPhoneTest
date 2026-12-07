@@ -43,6 +43,40 @@
   #splat{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
   #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;z-index:1;transition:opacity .25s}
   #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center}
+  /* ---------- start screen: only a START button (?btn=1..5 to try the other looks) ---------- */
+  #start{background:rgba(4,14,9,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  #go{border:0;cursor:pointer;font-family:inherit;direction:ltr}
+  .b1 #go{background:linear-gradient(#ffe08a,#e8b93a);color:#2a1a05;font-weight:900;font-size:44px;letter-spacing:6px;padding:22px 74px;border-radius:999px;
+    box-shadow:0 8px 0 #a77a12,0 14px 30px #000a,0 0 0 6px #ffe08a33;animation:gpulse 1.6s ease-in-out infinite}
+  @keyframes gpulse{50%{transform:scale(1.06);box-shadow:0 8px 0 #a77a12,0 14px 30px #000a,0 0 0 16px #ffe08a22}}
+  .b2 #go{width:210px;height:210px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#666 0,#151515 38%,#000 70%);box-shadow:0 18px 40px #000c,inset -14px -18px 30px #000;
+    display:flex;align-items:center;justify-content:center;animation:gbob 2s ease-in-out infinite;font-size:0}
+  .b2 #go::after{content:"START";width:118px;height:118px;border-radius:50%;background:#fff;color:#111;font-weight:900;font-size:30px;letter-spacing:2px;display:flex;align-items:center;justify-content:center;box-shadow:inset -4px -6px 10px #0003}
+  @keyframes gbob{50%{transform:translateY(-10px) rotate(-4deg)}}
+  .b3 #go{background:transparent;color:#ffd6ec;font-weight:800;font-size:64px;letter-spacing:10px;padding:18px 46px;border:4px solid #ff5fa8;border-radius:18px;
+    text-shadow:0 0 6px #ff5fa8,0 0 18px #ff2f86,0 0 40px #ff2f86;box-shadow:0 0 10px #ff5fa8,0 0 30px #ff2f86,inset 0 0 18px #ff2f86;animation:gflick 3s steps(1) infinite}
+  @keyframes gflick{0%,100%{opacity:1}42%{opacity:.55}44%{opacity:1}46%{opacity:.7}48%{opacity:1}}
+  .b4{position:relative;display:flex;align-items:center}
+  .b4::before{content:"";position:absolute;right:100%;top:50%;width:260px;height:4px;margin-top:-2px;background:repeating-linear-gradient(90deg,#fff 0 18px,transparent 18px 30px);opacity:.85;animation:gdash 1s linear infinite}
+  @keyframes gdash{to{background-position:30px 0}}
+  .b4 #go{width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#f3efe4 45%,#c9c2b0 100%);color:#7a1010;font-weight:900;font-size:34px;letter-spacing:3px;box-shadow:0 16px 36px #000b;position:relative}
+  .b4 #go::before,.b4 #go::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:#c22}
+  .b4 #go::before{left:30px;top:44px} .b4 #go::after{right:34px;bottom:40px}
+  .b5 #go{background:#1f7a45;color:#fff6dc;font-weight:900;font-size:50px;letter-spacing:8px;padding:22px 64px;border-radius:10px;position:relative;
+    border:12px solid #6b3a1a;box-shadow:inset 0 0 0 3px #e8c35a,0 14px 30px #000b,inset 0 0 30px #0006;text-shadow:0 3px 0 #0007}
+  .b5 #go::after{content:"";position:absolute;right:-30px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ddd 60%,#aaa)}
+  #go:active{transform:scale(.96)}
+  /* ---------- "put the phone in its pocket" overlay (while the phone is moving) ---------- */
+  #dock{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:#06120c;transition:opacity .45s ease,transform .45s ease}
+  #dock.gone{opacity:0;transform:scale(1.2);pointer-events:none}
+  .dstage{position:relative;width:240px;height:220px}
+  .dphone{position:absolute;left:42px;top:20px;width:156px;height:86px;border:4px solid var(--ink);border-radius:16px;animation:ddrop 3s cubic-bezier(.6,0,.3,1) infinite}
+  .dphone::after{content:"";position:absolute;right:4px;top:50%;height:20px;width:3px;margin-top:-10px;border-radius:2px;background:var(--ink)}
+  .dpocket{position:absolute;left:18px;right:18px;top:150px;height:44px;z-index:2;background:#fff;border-radius:6px 6px 12px 12px;box-shadow:0 8px 20px #000a,inset 0 -6px 0 #d9d9d9}
+  @keyframes ddrop{
+    0%{opacity:1;transform:translate(0,0) rotate(0)} 8%{transform:translate(-7px,-3px) rotate(-5deg)} 16%{transform:translate(7px,2px) rotate(5deg)}
+    24%{transform:translate(-5px,-2px) rotate(-3deg)} 32%{transform:translate(0,0) rotate(0)}
+    55%,84%{opacity:1;transform:translateY(64px)} 94%{opacity:0;transform:translateY(64px)} 95%{opacity:0;transform:translateY(0)} 100%{opacity:1;transform:translateY(0)}}
   /* ---------- "turn your phone" overlay (shown only while the phone is upright) ---------- */
   #rotate{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:22px;padding:24px;text-align:center;transition:opacity .55s ease,transform .55s ease}
@@ -118,9 +152,7 @@
 </div>
 
 <div class="overlay" id="start">
-  <h1>🎱 פול בעיני הכדור הלבן</h1>
-  <p>אתם הכדור הלבן. 15 כדורים מסודרים במשולש ומחכים לשבירה. לחצו "התחילו", ואז לחצו על הכפתור בתחנה, ותרגישו את המכה מבפנים.</p>
-  <button class="btn" id="go">התחילו</button>
+  <div id="gowrap"><button id="go" aria-label="START">START</button></div>
 </div>
 <div class="overlay" id="busy" hidden>
   <h1>התחנה בשימוש</h1>
@@ -139,6 +171,10 @@
     <div class="rphone"><div class="rscreen"><i></i><i></i><i></i><i></i><i></i><i></i><span class="rcue"></span><span class="r8"></span></div></div>
     <div class="rpocket"></div>
   </div>
+</div>
+<!-- "put the phone in its pocket": shown while the phone is moving; the game starts once it is still -->
+<div id="dock" hidden role="img" aria-label="הכניסו את הטלפון לכיס">
+  <div class="dstage"><div class="dphone"></div><div class="dpocket"></div></div>
 </div>
 
 <!-- exact versions on purpose -->
@@ -884,10 +920,78 @@ function goFull() {
 }
 // if the player left full screen (back gesture), the next tap on the game brings it back
 document.addEventListener("click", () => { if (startedPlaying) goFull(); }, true);
+// ---------------------------------------------------------------- motion: is the phone still in its pocket?
+// While the phone moves, a picture asks to put it in the pocket; the game starts only once it is still.
+const motion = { armed: false, events: 0, lastEvent: 0, lastMove: -1e9, moveStart: 0, g: null, dockG: null };
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  const t = performance.now(); motion.events++; motion.lastEvent = t;
+  if (!motion.g) motion.g = { x: a.x, y: a.y, z: a.z };
+  const g = motion.g; g.x += (a.x - g.x) * 0.08; g.y += (a.y - g.y) * 0.08; g.z += (a.z - g.z) * 0.08;   // slow part = gravity
+  const shake = Math.hypot(a.x - g.x, a.y - g.y, a.z - g.z);
+  const r = e.rotationRate, spin = r ? Math.hypot(r.alpha || 0, r.beta || 0, r.gamma || 0) : 0;
+  if (shake > 0.8 || spin > 25) { if (t - motion.lastMove > 300) motion.moveStart = t; motion.lastMove = t; }
+}
+// angle (degrees) between the gravity now and the gravity when the phone was put in the pocket
+function tilt() {
+  const g = motion.g, d = motion.dockG; if (!g || !d) return 0;
+  const n = Math.hypot(g.x, g.y, g.z) * Math.hypot(d.x, d.y, d.z) || 1;
+  return Math.acos(Math.max(-1, Math.min(1, (g.x * d.x + g.y * d.y + g.z * d.z) / n))) * 180 / Math.PI;
+}
+function motionPermission() {
+  // iPhone asks for permission (must start from the tap); Android just sends the events
+  try {
+    if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function")
+      return DeviceMotionEvent.requestPermission().catch(() => "denied");
+  } catch (e) {}
+  return Promise.resolve("granted");
+}
+addEventListener("devicemotion", onMotion);
+const STILL_MS = 1200;
+const isMoving = () => motion.events > 0 && performance.now() - motion.lastEvent < 1000 && performance.now() - motion.lastMove < STILL_MS;
+// while playing, the solenoid's knock shakes the tile for a moment: that must not cover the game.
+// The picture comes back only when the phone is taken out (tilted) or keeps moving for more than ~0.8 s,
+// and goes away after it has been still for 1.2 s (then that position counts as "in the pocket").
+let outOfPocket = false;
+function playMoving() {
+  const now = performance.now();
+  if (!outOfPocket) {
+    const sustained = now - motion.lastMove < 300 && now - motion.moveStart > 800;
+    if (tilt() > 22 || sustained) outOfPocket = true;
+  } else if (!isMoving()) { outOfPocket = false; motion.dockG = motion.g && { ...motion.g }; }
+  return outOfPocket;
+}
+const dockEl = $("dock"); let dockTimer = 0;
+function dockShow(on) {
+  clearTimeout(dockTimer);
+  if (on) { dockEl.hidden = false; requestAnimationFrame(() => dockEl.classList.remove("gone")); }
+  else if (!dockEl.hidden) { dockEl.classList.add("gone"); dockTimer = setTimeout(() => { dockEl.hidden = true; }, 500); }
+}
+dockEl.classList.add("gone");
+setInterval(() => { if (motion.armed) dockShow(startedPlaying ? playMoving() : isMoving()); }, 150);
+function waitStill() {
+  return new Promise(ok => {
+    const t0 = performance.now();
+    const iv = setInterval(() => {
+      const noSensor = motion.events === 0 && performance.now() - t0 > 1500;   // a computer, or no permission
+      const settled = motion.events > 0 && performance.now() - motion.lastMove >= STILL_MS && performance.now() - t0 > 300;
+      if (noSensor || settled) { clearInterval(iv); ok(); }
+    }, 100);
+  });
+}
+
+// start screen: just a START button. ?btn=1..5 picks its look.
+$("gowrap").className = "b" + ((params.get("btn") || "3").replace(/[^1-5]/g, "") || "3");
 $("go").onclick = async () => {
   goFull();
+  const perm = motionPermission();
   sound.unlock(); keepAwake();
-  $("start").hidden = true; startedPlaying = true; showHint();
+  $("start").hidden = true;
+  await perm; motion.armed = true;
+  if (isMoving()) dockShow(true);
+  await waitStill();
+  motion.dockG = motion.g && { ...motion.g };
+  startedPlaying = true; showHint();
   await place();
 };
 $("exit").onclick = async () => {
