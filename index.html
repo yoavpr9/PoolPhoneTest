@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#06120c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
 <title>שולחן פול</title>
 <style>
   :root{ --bg:#06120c; --ink:#f3efe4; --muted:#b9c4b8; --accent:#e8c35a; --danger:#e0645a; }
@@ -868,12 +872,26 @@ async function unplace() {
 
 // ================================================================ wake lock, start / exit
 async function keepAwake() { try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch (e) {} }
+// full screen: hides the browser's address bar (Android Chrome / Samsung). It must start from a tap.
+// iPhone Safari has no full screen for web pages; there the page works as before (or from the home screen icon).
+function goFull() {
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try {
+    const p = req.call(el, { navigationUI: "hide" });
+    if (p && p.then) p.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) {} }).catch(() => {});
+  } catch (e) {}
+}
+// if the player left full screen (back gesture), the next tap on the game brings it back
+document.addEventListener("click", () => { if (startedPlaying) goFull(); }, true);
 $("go").onclick = async () => {
+  goFull();
   sound.unlock(); keepAwake();
   $("start").hidden = true; startedPlaying = true; showHint();
   await place();
 };
 $("exit").onclick = async () => {
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   await unplace(); startedPlaying = false;
   $("bye").hidden = false; $("busy").hidden = true;
   if (client) { try { client.close(); } catch (e) {} client = null; channel = null; }
